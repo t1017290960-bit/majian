@@ -10,188 +10,48 @@ const io = new Server(server);
 app.use(express.static(path.join(__dirname, 'public')));
 
 const WINDS = ['東', '南', '西', '北'];
-// 0-8:萬, 9-17:筒, 18-26:索, 27-30:東南西北, 31-33:中發白, 34-37:春夏秋冬, 38-41:梅蘭菊竹
 const TILE_NAMES = Array.from({ length: 9 }, (_, i) => (i + 1) + '萬')
   .concat(Array.from({ length: 9 }, (_, i) => (i + 1) + '筒'))
   .concat(Array.from({ length: 9 }, (_, i) => (i + 1) + '索'))
-  .concat(['東風', '南風', '西風', '北風', '紅中', '發財', '白板'])
-  .concat(['🌸春(1)', '☀️夏(2)', '🍁秋(3)', '❄️冬(4)', '🌺梅(1)', '🌿蘭(2)', '🌼菊(3)', '🎍竹(4)']);
+  .concat(['東風', '南風', '西風', '北風', '紅中', '發財', '白板']);
 
-const isFlower = (t) => t >= 34 && t <= 41;
 const rooms = new Map();
 
-// ==================== 1. 香港麻將牌型與算番引擎 ====================
+// ==================== 麻將核心規則與算番引擎 ====================
 function getCounts(arr) {
   const c = Array(34).fill(0);
-  for (const t of arr) if (t < 34) c[t]++;
+  for (const t of arr) c[t]++;
   return c;
 }
 
-// 遞迴拆解面子，回傳所有可能的拆解方式（用來精準判斷平胡 vs 碰碰胡）
-function findAllDecompositions(c, currentMelds = []) {
+function canFormMelds(c) {
   const i = c.findIndex(x => x > 0);
-  if (i === -1) return [currentMelds];
-  const results = [];
-
+  if (i === -1) return true;
   if (c[i] >= 3) {
     c[i] -= 3;
-    results.push(...findAllDecompositions(c, [...currentMelds, { type: 'triplet', tile: i }]));
+    if (canFormMelds(c)) { c[i] += 3; return true; }
     c[i] += 3;
   }
   if (i < 27 && i % 9 <= 6 && c[i + 1] > 0 && c[i + 2] > 0) {
     c[i]--; c[i + 1]--; c[i + 2]--;
-    results.push(...findAllDecompositions(c, [...currentMelds, { type: 'sequence', tile: i }]));
+    if (canFormMelds(c)) { c[i]++; c[i + 1]++; c[i + 2]++; return true; }
     c[i]++; c[i + 1]++; c[i + 2]++;
-  }
-  return results;
-}
-
-function checkBasicStructure(handArr, meldsArr) {
-  if (handArr.length + meldsArr.length * 3 !== 14) return false;
-  const c = getCounts(handArr);
-  for (let i = 0; i < 34; i++) {
-    if (c[i] >= 2) {
-      c[i] -= 2;
-      const decomps = findAllDecompositions(c);
-      c[i] += 2;
-      if (decomps.length > 0) return true;
-    }
   }
   return false;
 }
 
-// 香港麻將完整計番器（同時驗證是否達到房間設定的 minFan 起胡門檻）
-function evaluateHKYaku(room, seat, winTile, isTsumo, isRinshan = false, isChankan = false) {
-  const hand = [...room.hands[seat]];
-  if (!isTsumo) hand.push(winTile);
-  if (!checkBasicStructure(hand, room.melds[seat])) return null;
-
-  const melds = room.melds[seat];
-  const flowers = room.flowers[seat];
-  const allTiles = [...hand, ...melds.flatMap(m => m.tiles)];
-  const isMenzen = melds.every(m => m.type === 'ankan');
-  const seatWind = (seat - room.dealer + 4) % 4; // 0:東(1), 1:南(2), 2:西(3), 3:北(4)
-  const yaku = [];
-
-  // 1. 花牌番數
-  if (flowers.length === 0) {
-    yaku.push({ name: '無花', fan: 1 });
-  } else if (flowers.length === 8) {
-    yaku.push({ name: '八仙過海（滿貫）', fan: room.maxFan });
-  } else {
-    const hasAllSeasons = [34, 35, 36, 37].every(f => flowers.includes(f));
-    const hasAllPlants = [38, 39, 40, 41].every(f => flowers.includes(f));
-    if (hasAllSeasons) yaku.push({ name: '一台花（春夏秋冬）', fan: 2 });
-    if (hasAllPlants) yaku.push({ name: '一台花（梅蘭菊竹）', fan: 2 });
-
-    // 正花：1號位(東)對應春(34)/梅(38)，2號位(南)對應夏(35)/蘭(39)...
-    const seasonTile = 34 + seatWind;
-    const plantTile = 38 + seatWind;
-    if (!hasAllSeasons && flowers.includes(seasonTile)) {
-      yaku.push({ name: `正花（${TILE_NAMES[seasonTile]}）`, fan: 1 });
-    }
-    if (!hasAllPlants && flowers.includes(plantTile)) {
-      yaku.push({ name: `正花（${TILE_NAMES[plantTile]}）`, fan: 1 });
-    }
-  }
-
-  // 2. 門清與自摸
-  if (isMenzen) yaku.push({ name: '門前清', fan: 1 });
-  if (isTsumo) yaku.push({ name: '自摸', fan: 1 });
-  if (isRinshan) yaku.push({ name: '槓上開花', fan: 1 });
-  if (isChankan) yaku.push({ name: '搶槓胡', fan: 1 });
-  if (room.wall.length === 0) yaku.push({ name: isTsumo ? '海底撈月' : '河底撈魚', fan: 1 });
-
-  // 3. 拆解面子判斷平胡、碰碰胡
-  const c = getCounts(hand);
-  let bestDecomp = null;
+function checkWin(handArr, meldsArr) {
+  if (handArr.length + meldsArr.length * 3 !== 14) return false;
+  const c = getCounts(handArr);
+  if (meldsArr.length === 0 && c.filter(x => x === 2).length === 7) return true;
   for (let i = 0; i < 34; i++) {
     if (c[i] >= 2) {
       c[i] -= 2;
-      const decomps = findAllDecompositions(c);
+      if (canFormMelds(c)) { c[i] += 2; return true; }
       c[i] += 2;
-      if (decomps.length > 0) {
-        bestDecomp = decomps[0];
-        // 優先找全順子或全刻子
-        for (const d of decomps) {
-          if (d.every(m => m.type === 'triplet') || d.every(m => m.type === 'sequence')) {
-            bestDecomp = d;
-            break;
-          }
-        }
-        break;
-      }
     }
   }
-
-  const allMeldsCount = bestDecomp.length + melds.length;
-  const isAllSequences = melds.every(m => m.type === 'chi') && bestDecomp.every(m => m.type === 'sequence');
-  const isAllTriplets = melds.every(m => m.type !== 'chi') && bestDecomp.every(m => m.type === 'triplet');
-
-  if (isAllSequences && allMeldsCount === 4) yaku.push({ name: '平胡', fan: 1 });
-  if (isAllTriplets && allMeldsCount === 4) yaku.push({ name: '對對胡（碰碰胡）', fan: 3 });
-
-  // 4. 番子（三元牌、圈風、門風）
-  const cAll = getCounts(allTiles);
-  if (cAll[31] >= 3) yaku.push({ name: '紅中', fan: 1 });
-  if (cAll[32] >= 3) yaku.push({ name: '發財', fan: 1 });
-  if (cAll[33] >= 3) yaku.push({ name: '白板', fan: 1 });
-
-  // 大三元 / 小三元加計
-  const dragonTriplets = [31, 32, 33].filter(d => cAll[d] >= 3).length;
-  const dragonPairs = [31, 32, 33].filter(d => cAll[d] === 2).length;
-  if (dragonTriplets === 3) yaku.push({ name: '大三元', fan: 5 });
-  else if (dragonTriplets === 2 && dragonPairs === 1) yaku.push({ name: '小三元', fan: 3 });
-
-  if (cAll[27 + room.roundWind] >= 3) yaku.push({ name: `圈風牌（${WINDS[room.roundWind]}）`, fan: 1 });
-  if (cAll[27 + seatWind] >= 3) yaku.push({ name: `門風牌（${WINDS[seatWind]}）`, fan: 1 });
-
-  // 5. 花色（混一色、清一色、字一色、花么九）
-  const suits = new Set(allTiles.filter(t => t < 27).map(t => Math.floor(t / 9)));
-  const hasHonors = allTiles.some(t => t >= 27);
-  if (suits.size === 0 && hasHonors) {
-    yaku.push({ name: '字一色', fan: 10 });
-  } else if (suits.size === 1) {
-    yaku.push({ name: hasHonors ? '混一色' : '清一色', fan: hasHonors ? 3 : 7 });
-  }
-
-  if (allTiles.every(t => t >= 27 || t % 9 === 0 || t % 9 === 8) && suits.size > 0) {
-    yaku.push({ name: '花么九（混老頭）', fan: 4 });
-  }
-
-  let totalFan = yaku.reduce((sum, item) => sum + item.fan, 0);
-  if (totalFan === 0) yaku.push({ name: '雞胡', fan: 0 });
-
-  // 檢查是否符合起胡番數要求
-  if (totalFan < room.minFan) return null;
-
-  // 封頂限制
-  const cappedFan = Math.min(totalFan, room.maxFan);
-  // 香港麻將辣數計分（0番=4底, 1番=8底, 2番=16底, 3番=32底, 4番=64底...）
-  const baseUnit = 100;
-  const totalPts = baseUnit * Math.pow(2, Math.min(cappedFan + 2, 10));
-
-  return { yaku, totalFan, cappedFan, totalPts };
-}
-
-function canWinWithMinFan(room, seat, handArr, winTile, isTsumo) {
-  const tempRoom = { ...room, hands: room.hands.map((h, i) => i === seat ? [...handArr] : h) };
-  return evaluateHKYaku(tempRoom, seat, winTile, isTsumo, room.isRinshanTurn, false) !== null;
-}
-
-function getSelfKans(hand, melds, wallLen) {
-  if (wallLen <= 0) return [];
-  const c = getCounts(hand);
-  const kans = [];
-  for (let i = 0; i < 34; i++) {
-    if (c[i] === 4) kans.push({ type: 'ankan', tile: i, name: TILE_NAMES[i] });
-  }
-  for (const m of melds) {
-    if (m.type === 'pon' && c[m.tiles[0]] >= 1) {
-      kans.push({ type: 'kakan', tile: m.tiles[0], name: TILE_NAMES[m.tiles[0]] });
-    }
-  }
-  return kans;
+  return false;
 }
 
 function getChiCombinations(hand, tile) {
@@ -202,6 +62,44 @@ function getChiCombinations(hand, tile) {
   if (r >= 1 && r <= 7 && c[base + r - 1] > 0 && c[base + r + 1] > 0) combos.push([base + r - 1, base + r + 1]);
   if (r <= 6 && c[base + r + 1] > 0 && c[base + r + 2] > 0) combos.push([base + r + 1, base + r + 2]);
   return combos;
+}
+
+function evaluateYaku(room, seat, winTile, isTsumo, isRinshan = false) {
+  const hand = [...room.hands[seat]];
+  if (!isTsumo) hand.push(winTile);
+  const melds = room.melds[seat];
+  const allTiles = [...hand, ...melds.flatMap(m => m.tiles)];
+  const isMenzen = melds.every(m => m.type === 'ankan');
+  const yaku = [];
+
+  if (isMenzen && isTsumo) yaku.push({ name: '門前清自摸和', fan: 1 });
+  else if (isTsumo) yaku.push({ name: '自摸', fan: 1 });
+  if (isRinshan) yaku.push({ name: '嶺上開花', fan: 1 });
+  if (room.wall.length === 0) yaku.push({ name: isTsumo ? '海底摸月' : '河底撈魚', fan: 1 });
+
+  const cHand = getCounts(hand);
+  const isSevenPairs = melds.length === 0 && cHand.filter(x => x === 2).length === 7;
+  if (isSevenPairs) yaku.push({ name: '七對子', fan: 2 });
+  if (!allTiles.some(t => t >= 27 || t % 9 === 0 || t % 9 === 8)) yaku.push({ name: '斷么九', fan: 1 });
+
+  const cAll = getCounts(allTiles);
+  if (cAll[31] >= 3) yaku.push({ name: '役牌：紅中', fan: 1 });
+  if (cAll[32] >= 3) yaku.push({ name: '役牌：發財', fan: 1 });
+  if (cAll[33] >= 3) yaku.push({ name: '役牌：白板', fan: 1 });
+
+  const seatWind = (seat - room.dealer + 4) % 4;
+  if (cAll[27 + room.roundWind] >= 3) yaku.push({ name: `場風：${WINDS[room.roundWind]}`, fan: 1 });
+  if (cAll[27 + seatWind] >= 3) yaku.push({ name: `自風：${WINDS[seatWind]}`, fan: 1 });
+
+  const suits = new Set(allTiles.filter(t => t < 27).map(t => Math.floor(t / 9)));
+  const hasHonors = allTiles.some(t => t >= 27);
+  if (suits.size === 1) yaku.push({ name: hasHonors ? '混一色' : '清一色', fan: hasHonors ? (isMenzen ? 3 : 2) : (isMenzen ? 6 : 5) });
+
+  if (yaku.length === 0) yaku.push({ name: '平胡 / 底番', fan: 1 });
+  const totalFan = yaku.reduce((s, x) => s + x.fan, 0);
+  const basePts = Math.min(32000, 1000 * Math.pow(2, Math.min(totalFan, 5)));
+  const finalPts = seat === room.dealer ? Math.round(basePts * 1.5 / 100) * 100 : basePts;
+  return { yaku, totalFan, finalPts };
 }
 
 function chooseAiDiscard(hand) {
@@ -222,25 +120,24 @@ function chooseAiDiscard(hand) {
   return bestIdx;
 }
 
-// ==================== 2. 房間狀態與補花處理 ====================
-function createRoom(roomId) {
+// ==================== 房間與權限管理 ====================
+function createRoom(roomId, password, hostPlayerId) {
   return {
     id: roomId,
-    minFan: 3, // 預設香港主流「三番起胡」，可設為 0, 1, 3
-    maxFan: 10, // 預設十番封頂（可設為 8, 10, 13）
+    password: password || '',
+    hostPlayerId,
     seats: [null, null, null, null],
     scores: [25000, 25000, 25000, 25000],
     dealer: 0,
     roundWind: 0,
+    honba: 0,
     wall: [],
     hands: [[], [], [], []],
-    flowers: [[], [], [], []], // 各家已補出的花牌
     melds: [[], [], [], []],
     rivers: [[], [], [], []],
     turn: 0,
     phase: 'lobby',
     drawnTile: null,
-    isRinshanTurn: false,
     lastDiscard: null,
     pendingClaims: null,
     result: null,
@@ -252,56 +149,42 @@ function createRoom(roomId) {
 
 function addLog(room, msg) {
   room.logs.unshift(msg);
-  if (room.logs.length > 30) room.logs.pop();
-}
-
-// 從牌牆摸一張非花牌（若摸到花牌則自動亮花並繼續從牌尾補摸）
-function drawTileWithFlowerReplace(room, seat, announce = true) {
-  while (room.wall.length > 0) {
-    const t = room.wall.pop();
-    if (isFlower(t)) {
-      room.flowers[seat].push(t);
-      room.flowers[seat].sort((a, b) => a - b);
-      if (announce) {
-        addLog(room, `🌺 ${room.seats[seat].name} 摸到花牌【${TILE_NAMES[t]}】，自動補牌！`);
-      }
-    } else {
-      return t;
-    }
-  }
-  return null; // 牌牆摸乾導致流局
+  if (room.logs.length > 25) room.logs.pop();
 }
 
 function sanitizeStateForSeat(room, mySeat) {
   const isOver = room.phase === 'over';
-  const isMyDiscard = (room.phase === 'discard' && room.turn === mySeat && mySeat >= 0);
+  const mySeatObj = mySeat >= 0 ? room.seats[mySeat] : null;
+  const isHost = Boolean(mySeatObj && mySeatObj.playerId === room.hostPlayerId);
 
   return {
     roomId: room.id,
-    minFan: room.minFan,
-    maxFan: room.maxFan,
+    hasPassword: Boolean(room.password),
     mySeat,
+    isHost,
     seats: room.seats.map((s, idx) => s ? {
-      seat: idx, name: s.name, isAI: s.isAI, connected: s.connected
+      seat: idx,
+      name: s.name,
+      isAI: s.isAI,
+      connected: s.connected,
+      isHost: s.playerId === room.hostPlayerId
     } : null),
     scores: room.scores,
     dealer: room.dealer,
     roundWind: room.roundWind,
+    honba: room.honba,
     wallCount: room.wall.length,
     myHand: mySeat >= 0 ? room.hands[mySeat] : [],
     revealedHands: isOver ? room.hands : null,
     handCounts: room.hands.map(h => h.length),
-    flowers: room.flowers,
-    melds: room.melds.map((seatMelds, sIdx) => seatMelds.map(m => ({
-      type: m.type,
-      tiles: (m.type === 'ankan' && sIdx !== mySeat && !isOver) ? [-1, -1, -1, -1] : m.tiles
-    }))),
+    melds: room.melds,
     rivers: room.rivers,
     turn: room.turn,
     phase: room.phase,
-    drawnTile: isMyDiscard ? room.drawnTile : null,
-    canTsumo: isMyDiscard ? canWinWithMinFan(room, mySeat, room.hands[mySeat], room.drawnTile, true) : false,
-    selfKans: isMyDiscard ? getSelfKans(room.hands[mySeat], room.melds[mySeat], room.wall.length) : [],
+    drawnTile: (room.turn === mySeat) ? room.drawnTile : null,
+    canTsumo: (room.phase === 'discard' && room.turn === mySeat && mySeat >= 0)
+      ? checkWin(room.hands[mySeat], room.melds[mySeat])
+      : false,
     lastDiscard: room.lastDiscard,
     myClaimOptions: (room.phase === 'claim' && room.pendingClaims && room.pendingClaims.optionsBySeat.has(mySeat))
       ? room.pendingClaims.optionsBySeat.get(mySeat)
@@ -314,7 +197,7 @@ function sanitizeStateForSeat(room, mySeat) {
 
 function broadcastRoom(room) {
   room.seats.forEach((seatObj, idx) => {
-    if (seatObj && !seatObj.isAI && seatObj.socketId) {
+    if (seatObj && !seatObj.isAI && seatObj.connected && seatObj.socketId) {
       io.to(seatObj.socketId).emit('state_update', sanitizeStateForSeat(room, idx));
     }
   });
@@ -324,71 +207,102 @@ function clearRoomTimer(room) {
   if (room.timer) { clearTimeout(room.timer); room.timer = null; }
 }
 
-// ==================== 3. 開局、出牌與流局處理 ====================
+function transferHostIfNeeded(room) {
+  const currentHost = room.seats.find(s => s && !s.isAI && s.playerId === room.hostPlayerId);
+  if (currentHost && currentHost.connected) return;
+
+  const nextHuman = room.seats.find(s => s && !s.isAI && s.connected);
+  if (nextHuman) {
+    room.hostPlayerId = nextHuman.playerId;
+    addLog(room, `系統已將房主權限移交給【${nextHuman.name}】。`);
+  }
+}
+
+function convertSeatToAI(room, seatIdx, reasonText) {
+  const target = room.seats[seatIdx];
+  if (!target) return;
+  if (target.disconnectTimer) clearTimeout(target.disconnectTimer);
+
+  const oldName = target.name;
+  if (target.socketId) {
+    io.to(target.socketId).emit('kicked', reasonText || '你已被請離房間');
+  }
+
+  if (room.phase === 'lobby') {
+    room.seats[seatIdx] = null;
+    addLog(room, `${oldName} 已離開牌桌。`);
+  } else {
+    room.seats[seatIdx] = {
+      playerId: `ai_${seatIdx}_${Date.now()}`,
+      socketId: null,
+      name: `電腦${WINDS[seatIdx]}家(接管)`,
+      isAI: true,
+      connected: true
+    };
+    addLog(room, `${oldName} 已離線，由【電腦${WINDS[seatIdx]}家】接管牌局。`);
+  }
+
+  transferHostIfNeeded(room);
+
+  if (room.phase === 'discard' && room.turn === seatIdx) {
+    clearRoomTimer(room);
+    room.deadline = 0;
+    room.timer = setTimeout(() => {
+      if (checkWin(room.hands[seatIdx], room.melds[seatIdx])) {
+        finishWin(room, seatIdx, seatIdx, room.drawnTile, true);
+        return;
+      }
+      handleDiscard(room, seatIdx, chooseAiDiscard(room.hands[seatIdx]));
+    }, 550);
+  } else if (room.phase === 'claim' && room.pendingClaims && room.pendingClaims.optionsBySeat.has(seatIdx)) {
+    room.pendingClaims.responses.set(seatIdx, { action: 'pass' });
+    resolvePendingClaims(room);
+    return;
+  }
+
+  broadcastRoom(room);
+}
+
+// ==================== 伺服器端遊戲流程 ====================
 function startRound(room) {
   clearRoomTimer(room);
-  // 建立 144 張香港麻將牌組（0~33 各4張 + 34~41 花牌各1張）
   const deck = [];
   for (let i = 0; i < 34; i++) for (let j = 0; j < 4; j++) deck.push(i);
-  for (let f = 34; f <= 41; f++) deck.push(f);
-
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
 
   room.hands = [[], [], [], []];
-  room.flowers = [[], [], [], []];
   room.melds = [[], [], [], []];
   room.rivers = [[], [], [], []];
+  for (let r = 0; r < 13; r++) {
+    for (let p = 0; p < 4; p++) room.hands[p].push(deck.pop());
+  }
+  room.hands.forEach(h => h.sort((a, b) => a - b));
   room.wall = deck;
   room.lastDiscard = null;
   room.pendingClaims = null;
   room.result = null;
-
-  // 配發 13 張初始手牌（遇到花牌直接補牌）
-  for (let r = 0; r < 13; r++) {
-    for (let p = 0; p < 4; p++) {
-      const tile = drawTileWithFlowerReplace(room, p, false);
-      room.hands[p].push(tile);
-    }
-  }
-  room.hands.forEach(h => h.sort((a, b) => a - b));
-
-  const totalStartFlowers = room.flowers.reduce((s, arr) => s + arr.length, 0);
-  addLog(room, `【${WINDS[room.roundWind]}圈${WINDS[room.dealer]}局】開局（${room.minFan}番起胡），開門共補出 ${totalStartFlowers} 張花牌！`);
-  beginTurn(room, room.dealer, false);
-}
-
-// 香港麻將流局處理：無人賠付，莊家連莊（門風與圈風不變）
-function handleDrawGame(room) {
-  clearRoomTimer(room);
-  room.phase = 'over';
-  room.pendingClaims = null;
-  const dealerName = room.seats[room.dealer]?.name || '莊家';
-  room.result = {
-    headline: '🀄 荒牌流局！',
-    sub: `牌牆 144 張已全部摸完，無人食胡。依香港牌規矩，本局無人賠付，由【${dealerName}】連莊。`,
-    yaku: [],
-    totalPts: 0
-  };
-  addLog(room, `牌牆已摸完，本局流局！由 ${dealerName} 繼續連莊。`);
-  broadcastRoom(room);
+  addLog(room, `【${WINDS[room.roundWind]}風${WINDS[room.dealer]}局】開局！`);
+  beginTurn(room, room.dealer);
 }
 
 function beginTurn(room, seat, isRinshan = false) {
   clearRoomTimer(room);
-  room.turn = seat;
-  room.phase = 'discard';
-  room.pendingClaims = null;
-  room.isRinshanTurn = isRinshan;
-
-  const tile = drawTileWithFlowerReplace(room, seat, true);
-  if (tile === null) {
-    handleDrawGame(room);
+  if (room.wall.length === 0) {
+    room.phase = 'over';
+    room.honba++;
+    room.result = { headline: '荒牌流局', sub: '牌牆已摸完，無人胡牌。', yaku: [], totalPts: 0 };
+    addLog(room, '牌牆已摸完，本局流局！');
+    broadcastRoom(room);
     return;
   }
 
+  room.turn = seat;
+  room.phase = 'discard';
+  room.pendingClaims = null;
+  const tile = room.wall.pop();
   room.hands[seat].push(tile);
   room.drawnTile = tile;
 
@@ -399,82 +313,21 @@ function beginTurn(room, seat, isRinshan = false) {
     room.deadline = 0;
     broadcastRoom(room);
     room.timer = setTimeout(() => {
-      if (canWinWithMinFan(room, seat, room.hands[seat], tile, true)) {
-        finishWin(room, seat, seat, tile, true, isRinshan, false);
-        return;
-      }
-      const kans = getSelfKans(room.hands[seat], room.melds[seat], room.wall.length);
-      if (kans.length > 0 && room.wall.length > 4) {
-        executeSelfKan(room, seat, kans[0]);
+      // 再次確認是否已被真人中途接管
+      if (!room.seats[seat].isAI && room.seats[seat].connected) return;
+      if (checkWin(room.hands[seat], room.melds[seat])) {
+        finishWin(room, seat, seat, tile, true, isRinshan);
         return;
       }
       const idx = chooseAiDiscard(room.hands[seat]);
       handleDiscard(room, seat, idx);
-    }, 550);
+    }, 600);
   } else {
     room.deadline = Date.now() + 15000;
     broadcastRoom(room);
     room.timer = setTimeout(() => {
       handleDiscard(room, seat, room.hands[seat].length - 1);
     }, 15000);
-  }
-}
-
-function executeSelfKan(room, seat, kanObj) {
-  if (room.phase !== 'discard' || room.turn !== seat) return;
-  const validKans = getSelfKans(room.hands[seat], room.melds[seat], room.wall.length);
-  const found = validKans.find(k => k.type === kanObj.type && k.tile === kanObj.tile);
-  if (!found) return;
-
-  clearRoomTimer(room);
-
-  if (found.type === 'ankan') {
-    room.hands[seat] = room.hands[seat].filter(t => t !== found.tile);
-    room.hands[seat].sort((a, b) => a - b);
-    room.melds[seat].push({ type: 'ankan', tiles: [found.tile, found.tile, found.tile, found.tile] });
-    addLog(room, `${room.seats[seat].name} 宣告暗槓【${TILE_NAMES[found.tile]}】！`);
-    beginTurn(room, seat, true);
-  } else {
-    const idx = room.hands[seat].indexOf(found.tile);
-    room.hands[seat].splice(idx, 1);
-    room.hands[seat].sort((a, b) => a - b);
-    const ponMeld = room.melds[seat].find(m => m.type === 'pon' && m.tiles[0] === found.tile);
-    ponMeld.type = 'minkan';
-    ponMeld.tiles.push(found.tile);
-    addLog(room, `${room.seats[seat].name} 宣告加槓【${TILE_NAMES[found.tile]}】！`);
-
-    // 檢查他家能否搶槓胡（同樣需符合 minFan 起胡番數）
-    const optionsBySeat = new Map();
-    for (let offset = 1; offset <= 3; offset++) {
-      const s = (seat + offset) % 4;
-      const canRon = canWinWithMinFan(room, s, [...room.hands[s], found.tile], found.tile, false);
-      if (canRon) {
-        const p = room.seats[s];
-        if (p.isAI || !p.connected) {
-          finishWin(room, s, seat, found.tile, false, false, true);
-          return;
-        } else {
-          optionsBySeat.set(s, { fromSeat: seat, tile: found.tile, ron: true, pon: false, kan: false, chiCombos: [], isChankan: true });
-        }
-      }
-    }
-
-    if (optionsBySeat.size === 0) {
-      beginTurn(room, seat, true);
-      return;
-    }
-
-    room.phase = 'claim';
-    room.pendingClaims = { fromSeat: seat, tile: found.tile, isChankan: true, optionsBySeat, responses: new Map() };
-    room.deadline = Date.now() + 8000;
-    broadcastRoom(room);
-
-    room.timer = setTimeout(() => {
-      for (const s of optionsBySeat.keys()) {
-        if (!room.pendingClaims.responses.has(s)) room.pendingClaims.responses.set(s, { action: 'pass' });
-      }
-      resolvePendingClaims(room);
-    }, 8000);
   }
 }
 
@@ -486,7 +339,6 @@ function handleDiscard(room, seat, index) {
   const tile = room.hands[seat].splice(safeIdx, 1)[0];
   room.hands[seat].sort((a, b) => a - b);
   room.drawnTile = null;
-  room.isRinshanTurn = false;
   room.rivers[seat].push(tile);
   room.lastDiscard = { seat, tile };
   addLog(room, `${room.seats[seat].name} 打出【${TILE_NAMES[tile]}】`);
@@ -500,8 +352,7 @@ function evaluateClaims(room, fromSeat, tile) {
   for (let offset = 1; offset <= 3; offset++) {
     const s = (fromSeat + offset) % 4;
     const c = getCounts(room.hands[s]);
-    // 只有達到房間設定的「起胡番數」才允許食胡
-    const ron = canWinWithMinFan(room, s, [...room.hands[s], tile], tile, false);
+    const ron = checkWin([...room.hands[s], tile], room.melds[s]);
     const pon = c[tile] >= 2;
     const kan = c[tile] === 3 && room.wall.length > 0;
     const chiCombos = (offset === 1) ? getChiCombinations(room.hands[s], tile) : [];
@@ -509,11 +360,7 @@ function evaluateClaims(room, fromSeat, tile) {
     if (ron || pon || kan || chiCombos.length > 0) {
       const p = room.seats[s];
       if (p.isAI || !p.connected) {
-        if (ron) { finishWin(room, s, fromSeat, tile, false, false, false); return; }
-        if (kan && Math.random() < 0.6) {
-          executeCall(room, s, 'minkan', [tile, tile, tile]);
-          return;
-        }
+        if (ron) { finishWin(room, s, fromSeat, tile, false); return; }
         if (pon && (tile >= 31 || Math.random() < 0.5)) {
           executeCall(room, s, 'pon', [tile, tile]);
           return;
@@ -525,18 +372,25 @@ function evaluateClaims(room, fromSeat, tile) {
   }
 
   if (optionsBySeat.size === 0) {
-    beginTurn(room, (fromSeat + 1) % 4, false);
+    beginTurn(room, (fromSeat + 1) % 4);
     return;
   }
 
   room.phase = 'claim';
-  room.pendingClaims = { fromSeat, tile, isChankan: false, optionsBySeat, responses: new Map() };
+  room.pendingClaims = {
+    fromSeat,
+    tile,
+    optionsBySeat,
+    responses: new Map()
+  };
   room.deadline = Date.now() + 10000;
   broadcastRoom(room);
 
   room.timer = setTimeout(() => {
     for (const s of optionsBySeat.keys()) {
-      if (!room.pendingClaims.responses.has(s)) room.pendingClaims.responses.set(s, { action: 'pass' });
+      if (!room.pendingClaims.responses.has(s)) {
+        room.pendingClaims.responses.set(s, { action: 'pass' });
+      }
     }
     resolvePendingClaims(room);
   }, 10000);
@@ -544,22 +398,18 @@ function evaluateClaims(room, fromSeat, tile) {
 
 function resolvePendingClaims(room) {
   const pc = room.pendingClaims;
-  if (!pc || pc.responses.size < pc.optionsBySeat.size) return;
+  if (!pc) return;
+  if (pc.responses.size < pc.optionsBySeat.size) return;
+
   clearRoomTimer(room);
 
   for (let offset = 1; offset <= 3; offset++) {
     const s = (pc.fromSeat + offset) % 4;
     const resp = pc.responses.get(s);
     if (resp && resp.action === 'ron') {
-      finishWin(room, s, pc.fromSeat, pc.tile, false, false, !!pc.isChankan);
+      finishWin(room, s, pc.fromSeat, pc.tile, false);
       return;
     }
-  }
-
-  if (pc.isChankan) {
-    room.pendingClaims = null;
-    beginTurn(room, pc.fromSeat, true);
-    return;
   }
 
   for (let offset = 1; offset <= 3; offset++) {
@@ -579,7 +429,7 @@ function resolvePendingClaims(room) {
     return;
   }
 
-  beginTurn(room, nextSeat, false);
+  beginTurn(room, nextSeat);
 }
 
 function executeCall(room, seat, type, handTilesToRemove) {
@@ -607,10 +457,13 @@ function executeCall(room, seat, type, handTilesToRemove) {
   room.drawnTile = null;
 
   const player = room.seats[seat];
-  if (player.isAI || !player.connected) {
+  const isAiOrOffline = player.isAI || !player.connected;
+
+  if (isAiOrOffline) {
     room.deadline = 0;
     broadcastRoom(room);
     room.timer = setTimeout(() => {
+      if (!room.seats[seat].isAI && room.seats[seat].connected) return;
       const idx = chooseAiDiscard(room.hands[seat]);
       handleDiscard(room, seat, idx);
     }, 550);
@@ -623,80 +476,189 @@ function executeCall(room, seat, type, handTilesToRemove) {
   }
 }
 
-function finishWin(room, winnerSeat, fromSeat, winTile, isTsumo, isRinshan = false, isChankan = false) {
+function finishWin(room, winnerSeat, fromSeat, winTile, isTsumo, isRinshan = false) {
   clearRoomTimer(room);
   room.phase = 'over';
   room.pendingClaims = null;
 
-  const res = evaluateHKYaku(room, winnerSeat, winTile, isTsumo, isRinshan, isChankan);
-  const { yaku, totalFan, cappedFan, totalPts } = res;
+  const { yaku, totalFan, finalPts } = evaluateYaku(room, winnerSeat, winTile, isTsumo, isRinshan);
+  const totalWin = finalPts + room.honba * 300;
 
-  // 香港麻將全銃制（出銃者全包）與自摸三家平分
   if (isTsumo) {
-    const eachPay = totalPts / 2;
-    room.scores = room.scores.map((sc, i) => i === winnerSeat ? sc + eachPay * 3 : sc - eachPay);
+    const each = Math.ceil(totalWin / 3 / 100) * 100;
+    room.scores = room.scores.map((sc, i) => i === winnerSeat ? sc + each * 3 : sc - each);
   } else {
-    room.scores[winnerSeat] += totalPts;
-    room.scores[fromSeat] -= totalPts;
+    room.scores[winnerSeat] += totalWin;
+    room.scores[fromSeat] -= totalWin;
   }
 
-  const fanLabel = totalFan > cappedFan ? `${totalFan} 番（${cappedFan} 番封頂）` : `${totalFan} 番`;
-  const headline = `🎉 ${room.seats[winnerSeat].name} ${isTsumo ? '自摸食胡！' : '出銃食胡！'}`;
-  const sub = `${isTsumo ? '自摸三家付' : `${room.seats[fromSeat].name}全包`} · 和了牌【${TILE_NAMES[winTile]}】 · ${fanLabel} (+${isTsumo ? (totalPts / 2) * 3 : totalPts} 點)`;
-  room.result = { headline, sub, winnerSeat, winTile, yaku, totalPts };
+  const headline = `🎉 ${room.seats[winnerSeat].name} ${isTsumo ? '自摸胡牌！' : '榮胡！'}`;
+  const sub = `${isTsumo ? '自摸' : `${room.seats[fromSeat].name}放槍`} · 和了牌【${TILE_NAMES[winTile]}】 · ${totalFan} 番 (+${totalWin} 點)`;
+  room.result = { headline, sub, winnerSeat, winTile, yaku, totalPts: totalWin };
   addLog(room, `${headline} ${sub}`);
 
-  // 香港牌規矩：莊家食胡連莊，閒家食胡過莊
-  if (winnerSeat !== room.dealer) {
+  if (winnerSeat === room.dealer) room.honba++;
+  else {
     room.dealer = (room.dealer + 1) % 4;
     if (room.dealer === 0) room.roundWind = (room.roundWind + 1) % 4;
+    room.honba = 0;
   }
   broadcastRoom(room);
 }
 
-// ==================== 4. Socket.io 事件監聽 ====================
+// 執行中途接管 AI 座位的共用邏輯
+function takeOverSeat(room, seatIdx, socket, playerId, playerName) {
+  room.seats[seatIdx] = {
+    playerId,
+    socketId: socket.id,
+    name: String(playerName || `玩家${seatIdx + 1}`).slice(0, 12),
+    isAI: false,
+    connected: true,
+    disconnectTimer: null
+  };
+  socket.data = { roomId: room.id, seatIdx };
+  addLog(room, `✨ ${room.seats[seatIdx].name} 中途加入並接管了【${WINDS[seatIdx]}位】！`);
+  transferHostIfNeeded(room);
+
+  // 若當下正好輪到該座位（原本是 AI 正準備出牌），取消 AI 計時器並改由真人接手計時
+  if (room.phase === 'discard' && room.turn === seatIdx) {
+    clearRoomTimer(room);
+    room.deadline = Date.now() + 15000;
+    room.timer = setTimeout(() => {
+      handleDiscard(room, seatIdx, room.hands[seatIdx].length - 1);
+    }, 15000);
+  }
+
+  broadcastRoom(room);
+}
+
+// ==================== Socket.io 事件監聽 ====================
 io.on('connection', (socket) => {
-  socket.on('join_room', ({ roomId, playerId, playerName }) => {
-    const cleanRoomId = String(roomId || '8888').trim();
-    if (!rooms.has(cleanRoomId)) rooms.set(cleanRoomId, createRoom(cleanRoomId));
+  // 1. 加入房間（若牌局已開打且有 AI，先回傳無手牌的座位清單供選擇）
+  socket.on('join_room', ({ roomId, password, playerId, playerName, targetSeat }) => {
+    const cleanRoomId = String(roomId || '').trim();
+    const cleanPwd = String(password || '').trim();
+
+    if (!/^\d{6}$/.test(cleanRoomId)) {
+      socket.emit('error_msg', '請輸入 6 位數字房號（例如 948721）！');
+      return;
+    }
+
+    if (!rooms.has(cleanRoomId)) {
+      rooms.set(cleanRoomId, createRoom(cleanRoomId, cleanPwd, playerId));
+    }
     const room = rooms.get(cleanRoomId);
 
-    let seatIdx = room.seats.findIndex(s => s && s.playerId === playerId);
-    if (seatIdx !== -1) {
-      room.seats[seatIdx].socketId = socket.id;
-      room.seats[seatIdx].connected = true;
-      addLog(room, `${room.seats[seatIdx].name} 重新連線回到牌桌。`);
-    } else {
-      seatIdx = room.seats.findIndex(s => s === null);
+    if (room.password && room.password !== cleanPwd) {
+      socket.emit('error_msg', '房間密碼錯誤，無法進入此牌桌！');
+      return;
+    }
+
+    // 情況 A：原本就在桌上的斷線玩家重連 -> 直接坐回原位
+    let existingSeat = room.seats.findIndex(s => s && !s.isAI && s.playerId === playerId);
+    if (existingSeat !== -1) {
+      if (room.seats[existingSeat].disconnectTimer) {
+        clearTimeout(room.seats[existingSeat].disconnectTimer);
+        room.seats[existingSeat].disconnectTimer = null;
+      }
+      room.seats[existingSeat].socketId = socket.id;
+      room.seats[existingSeat].connected = true;
+      socket.data = { roomId: cleanRoomId, seatIdx: existingSeat };
+      addLog(room, `${room.seats[existingSeat].name} 重新連線回到牌桌！`);
+      broadcastRoom(room);
+      return;
+    }
+
+    // 情況 B：大廳等待階段 -> 優先坐空位
+    if (room.phase === 'lobby') {
+      let seatIdx = room.seats.findIndex(s => s === null);
+      if (seatIdx === -1) seatIdx = room.seats.findIndex(s => s && s.isAI);
       if (seatIdx === -1) {
-        socket.emit('error_msg', '此房間已滿（4人）！');
+        socket.emit('error_msg', '此房間已滿 4 位真人玩家！');
         return;
       }
       room.seats[seatIdx] = {
-        playerId, socketId: socket.id, name: playerName || `玩家${seatIdx + 1}`, isAI: false, connected: true
+        playerId,
+        socketId: socket.id,
+        name: String(playerName || `玩家${seatIdx + 1}`).slice(0, 12),
+        isAI: false,
+        connected: true,
+        disconnectTimer: null
       };
+      socket.data = { roomId: cleanRoomId, seatIdx };
       addLog(room, `${room.seats[seatIdx].name} 加入了牌桌（${WINDS[seatIdx]}位）。`);
+      transferHostIfNeeded(room);
+      broadcastRoom(room);
+      return;
     }
 
-    socket.data = { roomId: cleanRoomId, seatIdx };
-    broadcastRoom(room);
+    // 情況 C：牌局進行中（或結算中）新玩家中途加入
+    const availableAiSeats = room.seats
+      .map((s, idx) => (s && s.isAI) ? {
+        seat: idx,
+        wind: WINDS[idx],
+        name: s.name,
+        score: room.scores[idx]
+      } : null)
+      .filter(Boolean);
+
+    if (availableAiSeats.length === 0) {
+      socket.emit('error_msg', '目前牌桌 4 個座位皆為真人玩家，沒有可接管的電腦座位！');
+      return;
+    }
+
+    // 若玩家尚未選擇座位，只傳送公開座位清單（完全不含手牌資料！）
+    if (targetSeat === undefined || targetSeat === null || targetSeat === -1) {
+      socket.emit('select_ai_seat', {
+        roomId: cleanRoomId,
+        roundText: `${WINDS[room.roundWind]}風${WINDS[room.dealer]}局`,
+        aiSeats: availableAiSeats
+      });
+      return;
+    }
+
+    // 玩家已選定特定 AI 座位，再次檢查該座位是否仍為 AI（防止兩人同時搶同一位）
+    const chosenIdx = Number(targetSeat);
+    if (chosenIdx < 0 || chosenIdx > 3 || !room.seats[chosenIdx] || !room.seats[chosenIdx].isAI) {
+      socket.emit('error_msg', '該座位剛剛已被其他玩家接管，請重新選擇！');
+      return;
+    }
+
+    takeOverSeat(room, chosenIdx, socket, playerId, playerName);
   });
 
-  // 更新起胡番數與封頂設定
-  socket.on('update_rules', ({ minFan, maxFan }) => {
-    const { roomId } = socket.data || {};
+  // 房主專屬：踢除玩家或將離線座位轉為 AI
+  socket.on('kick_or_ai_seat', ({ targetSeat }) => {
+    const { roomId, seatIdx } = socket.data || {};
     const room = rooms.get(roomId);
-    if (!room) return;
-    if ([0, 1, 3].includes(Number(minFan))) room.minFan = Number(minFan);
-    if ([8, 10, 13].includes(Number(maxFan))) room.maxFan = Number(maxFan);
-    addLog(room, `⚙️ 牌局規矩已更新為：【${room.minFan} 番起胡，${room.maxFan} 番封頂】`);
-    broadcastRoom(room);
+    if (!room || seatIdx === undefined) return;
+
+    const me = room.seats[seatIdx];
+    if (!me || me.playerId !== room.hostPlayerId) {
+      socket.emit('error_msg', '只有房主可以執行踢人或轉交 AI 操作！');
+      return;
+    }
+    if (targetSeat === seatIdx || targetSeat < 0 || targetSeat > 3) return;
+    convertSeatToAI(room, targetSeat, '你已被房主請離牌桌。');
+  });
+
+  socket.on('leave_room', () => {
+    const { roomId, seatIdx } = socket.data || {};
+    const room = rooms.get(roomId);
+    if (!room || seatIdx === undefined) return;
+    socket.data = {};
+    convertSeatToAI(room, seatIdx, '');
   });
 
   socket.on('fill_ai_and_start', () => {
-    const { roomId } = socket.data || {};
+    const { roomId, seatIdx } = socket.data || {};
     const room = rooms.get(roomId);
     if (!room) return;
+    const me = room.seats[seatIdx];
+    if (!me || me.playerId !== room.hostPlayerId) {
+      socket.emit('error_msg', '只有房主可以開始牌局！');
+      return;
+    }
     for (let i = 0; i < 4; i++) {
       if (!room.seats[i]) {
         room.seats[i] = { playerId: `ai_${i}`, socketId: null, name: `電腦${WINDS[i]}家`, isAI: true, connected: true };
@@ -711,18 +673,12 @@ io.on('connection', (socket) => {
     if (room) handleDiscard(room, seatIdx, index);
   });
 
-  socket.on('self_kan', ({ type, tile }) => {
-    const { roomId, seatIdx } = socket.data || {};
-    const room = rooms.get(roomId);
-    if (room) executeSelfKan(room, seatIdx, { type, tile });
-  });
-
   socket.on('declare_tsumo', () => {
     const { roomId, seatIdx } = socket.data || {};
     const room = rooms.get(roomId);
     if (room && room.phase === 'discard' && room.turn === seatIdx) {
-      if (canWinWithMinFan(room, seatIdx, room.hands[seatIdx], room.drawnTile, true)) {
-        finishWin(room, seatIdx, seatIdx, room.drawnTile, true, room.isRinshanTurn, false);
+      if (checkWin(room.hands[seatIdx], room.melds[seatIdx])) {
+        finishWin(room, seatIdx, seatIdx, room.drawnTile, true);
       }
     }
   });
@@ -740,15 +696,33 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     const { roomId, seatIdx } = socket.data || {};
     const room = rooms.get(roomId);
-    if (room && room.seats[seatIdx]) {
-      room.seats[seatIdx].connected = false;
-      addLog(room, `${room.seats[seatIdx].name} 暫時斷線（將由系統代打）。`);
-      broadcastRoom(room);
+    if (!room || !room.seats[seatIdx] || room.seats[seatIdx].isAI) return;
+
+    const p = room.seats[seatIdx];
+    p.connected = false;
+    addLog(room, `⚠️ ${p.name} 暫時斷線（系統暫時代打，60秒未歸將由電腦接管）。`);
+    transferHostIfNeeded(room);
+    broadcastRoom(room);
+
+    if (room.phase === 'discard' && room.turn === seatIdx) {
+      clearRoomTimer(room);
+      room.timer = setTimeout(() => {
+        if (!p.connected) handleDiscard(room, seatIdx, chooseAiDiscard(room.hands[seatIdx]));
+      }, 800);
+    } else if (room.phase === 'claim' && room.pendingClaims && room.pendingClaims.optionsBySeat.has(seatIdx)) {
+      room.pendingClaims.responses.set(seatIdx, { action: 'pass' });
+      resolvePendingClaims(room);
     }
+
+    p.disconnectTimer = setTimeout(() => {
+      if (room.seats[seatIdx] && !room.seats[seatIdx].connected) {
+        convertSeatToAI(room, seatIdx, '');
+      }
+    }, 60000);
   });
 });
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`🀄 香港麻將伺服器已啟動，Port: ${PORT}`);
+  console.log(`🀄 多人麻將伺服器已啟動，Port: ${PORT}`);
 });
