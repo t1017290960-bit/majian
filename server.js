@@ -245,6 +245,11 @@ function clearRoomTimer(room) {
   if (room && room.timer) { clearTimeout(room.timer); room.timer = null; }
 }
 
+function isSeatAutoControlled(seatObj) {
+  if (!seatObj) return true;
+  return seatObj.isAI || !seatObj.connected || Boolean(seatObj.isAuto);
+}
+
 function destroyRoomIfEmpty(room) {
   if (!room) return true;
   const activeHumans = room.seats.filter(s => s && !s.isAI && s.connected);
@@ -372,12 +377,14 @@ function sanitizeStateForSeat(room, mySeat) {
     maxFan: room.maxFan,
     mySeat,
     isHost,
+    myIsAuto: Boolean(mySeatObj && mySeatObj.isAuto),
     seats: room.seats.map((s, idx) => s ? {
       seat: idx,
       name: s.name,
       title: s.title || '',
       avatarId: s.avatarId || 'uncle_three',
       isAI: s.isAI,
+      isAuto: Boolean(s.isAuto),
       connected: s.connected,
       isHost: s.playerId === room.hostPlayerId
     } : null),
@@ -395,14 +402,14 @@ function sanitizeStateForSeat(room, mySeat) {
     turn: room.turn,
     phase: room.phase,
     drawnTile: (room.turn === mySeat) ? room.drawnTile : null,
-    canTsumo: (room.phase === 'discard' && room.turn === mySeat && mySeat >= 0)
+    canTsumo: (room.phase === 'discard' && room.turn === mySeat && mySeat >= 0 && !mySeatObj?.isAuto)
       ? canHuWithMinFan(room, mySeat, room.drawnTile, true)
       : false,
-    selfKanOptions: (room.phase === 'discard' && room.turn === mySeat && mySeat >= 0)
+    selfKanOptions: (room.phase === 'discard' && room.turn === mySeat && mySeat >= 0 && !mySeatObj?.isAuto)
       ? getSelfKanOptions(room, mySeat)
       : [],
     lastDiscard: room.lastDiscard,
-    myClaimOptions: (room.phase === 'claim' && room.pendingClaims && room.pendingClaims.optionsBySeat.has(mySeat))
+    myClaimOptions: (room.phase === 'claim' && room.pendingClaims && room.pendingClaims.optionsBySeat.has(mySeat) && !mySeatObj?.isAuto)
       ? room.pendingClaims.optionsBySeat.get(mySeat)
       : null,
     result: room.result,
@@ -452,6 +459,7 @@ function convertSeatToAI(room, seatIdx, reasonText) {
       avatarId: persona.id,
       persona,
       isAI: true,
+      isAuto: false,
       connected: true
     };
     setSeatBubble(room, seatIdx, '我來頂上呢個位！');
@@ -547,19 +555,17 @@ function beginTurn(room, seat, isRinshan = false) {
   room.drawnTile = tile;
 
   const player = room.seats[seat];
-  const isAiOrOffline = player.isAI || !player.connected;
-
-  if (isAiOrOffline) {
+  if (isSeatAutoControlled(player)) {
     room.deadline = 0;
     broadcastRoom(room);
     room.timer = setTimeout(() => {
-      if (!room.seats[seat].isAI && room.seats[seat].connected) return;
+      if (!isSeatAutoControlled(room.seats[seat])) return;
       if (canHuWithMinFan(room, seat, tile, true, isRinshan)) {
         finishWin(room, seat, seat, tile, true, isRinshan);
         return;
       }
       handleDiscard(room, seat, chooseAiDiscard(room.hands[seat]));
-    }, 650);
+    }, 600);
   } else {
     room.deadline = Date.now() + 15000;
     broadcastRoom(room);
@@ -584,7 +590,7 @@ function handleDiscard(room, seat, index) {
   if (actor && actor.isAI && actor.persona && Math.random() < 0.38) {
     setSeatBubble(room, seat, actor.persona.quoteDiscard);
   }
-  addLog(room, `${actor.name} 打出【${TILE_NAMES[tile]}】`);
+  addLog(room, `${actor.name}${actor.isAuto ? '(託管)' : ''} 打出【${TILE_NAMES[tile]}】`);
 
   evaluateClaims(room, seat, tile);
 }
@@ -602,7 +608,7 @@ function evaluateClaims(room, fromSeat, tile) {
 
     if (ron || pon || kan || chiCombos.length > 0) {
       const p = room.seats[s];
-      if (p.isAI || !p.connected) {
+      if (isSeatAutoControlled(p)) {
         if (ron) { finishWin(room, s, fromSeat, tile, false); return; }
         if (pon && (tile >= 31 || Math.random() < 0.45)) {
           executeCall(room, s, 'pon', [tile, tile]);
@@ -684,7 +690,7 @@ function executeCall(room, seat, type, handTilesToRemove) {
   if (actor && actor.isAI && actor.persona) {
     setSeatBubble(room, seat, actor.persona.quoteCall);
   }
-  addLog(room, `${actor.name} 喊【${type === 'pon' ? '碰' : type === 'minkan' ? '明槓' : '吃'}】！`);
+  addLog(room, `${actor.name}${actor.isAuto ? '(託管)' : ''} 喊【${type === 'pon' ? '碰' : type === 'minkan' ? '明槓' : '吃'}】！`);
 
   if (type === 'minkan') {
     beginTurn(room, seat, true);
@@ -695,11 +701,11 @@ function executeCall(room, seat, type, handTilesToRemove) {
   room.phase = 'discard';
   room.drawnTile = null;
 
-  if (actor.isAI || !actor.connected) {
+  if (isSeatAutoControlled(actor)) {
     room.deadline = 0;
     broadcastRoom(room);
     room.timer = setTimeout(() => {
-      if (!room.seats[seat].isAI && room.seats[seat].connected) return;
+      if (!isSeatAutoControlled(room.seats[seat])) return;
       handleDiscard(room, seat, chooseAiDiscard(room.hands[seat]));
     }, 550);
   } else {
@@ -757,7 +763,7 @@ function finishWin(room, winnerSeat, fromSeat, winTile, isTsumo, isRinshan = fal
   }
 
   const fanLabel = rawFan > cappedFan ? `${rawFan}番（封頂${cappedFan}番）` : `${rawFan}番`;
-  const headline = `🎉 ${winner.name} ${isTsumo ? '自摸食胡！' : '食胡！'}`;
+  const headline = `🎉 ${winner.name}${winner.isAuto ? '(託管)' : ''} ${isTsumo ? '自摸食胡！' : '食胡！'}`;
   const sub = `${isTsumo ? '三家分付' : `${room.seats[fromSeat].name}出銃`} · 和了牌【${TILE_NAMES[winTile]}】 · ${fanLabel} (+${finalPts} 點)`;
   room.result = { headline, sub, winnerSeat, winTile, yaku, totalPts: finalPts };
   addLog(room, `${headline} ${sub}`);
@@ -828,6 +834,7 @@ io.on('connection', (socket) => {
         title: '雀館玩家',
         avatarId: cleanAvatar,
         isAI: false,
+        isAuto: false,
         connected: true,
         disconnectTimer: null
       };
@@ -869,6 +876,7 @@ io.on('connection', (socket) => {
       title: '雀館玩家',
       avatarId: cleanAvatar,
       isAI: false,
+      isAuto: false,
       connected: true,
       disconnectTimer: null
     };
@@ -881,6 +889,57 @@ io.on('connection', (socket) => {
       room.deadline = Date.now() + 15000;
       room.timer = setTimeout(() => handleDiscard(room, chosenIdx, room.hands[chosenIdx].length - 1), 15000);
     }
+    broadcastRoom(room);
+  });
+
+  // 玩家切換「託管（AI 代打）」模式
+  socket.on('toggle_auto_play', () => {
+    const { roomId, seatIdx } = socket.data || {};
+    const room = rooms.get(roomId);
+    if (!room || seatIdx === undefined) return;
+    const p = room.seats[seatIdx];
+    if (!p || p.isAI) return;
+
+    p.isAuto = !p.isAuto;
+    setSeatBubble(room, seatIdx, p.isAuto ? '🤖 已開啟託管代打' : '🙋 已取消託管，親自出馬！');
+    addLog(room, `🤖 ${p.name} ${p.isAuto ? '開啟了【智能託管】' : '取消了託管，恢復手動操作'}。`);
+
+    // 若開啟託管時正好輪到自己出牌或鳴牌，立即觸發 AI 行動
+    if (p.isAuto) {
+      if (room.phase === 'discard' && room.turn === seatIdx) {
+        clearRoomTimer(room);
+        room.deadline = 0;
+        broadcastRoom(room);
+        room.timer = setTimeout(() => {
+          if (!room.seats[seatIdx] || !room.seats[seatIdx].isAuto) return;
+          if (canHuWithMinFan(room, seatIdx, room.drawnTile, true)) {
+            finishWin(room, seatIdx, seatIdx, room.drawnTile, true);
+            return;
+          }
+          handleDiscard(room, seatIdx, chooseAiDiscard(room.hands[seatIdx]));
+        }, 450);
+        return;
+      } else if (room.phase === 'claim' && room.pendingClaims && room.pendingClaims.optionsBySeat.has(seatIdx)) {
+        const opt = room.pendingClaims.optionsBySeat.get(seatIdx);
+        if (opt.ron) {
+          room.pendingClaims.responses.set(seatIdx, { action: 'ron' });
+        } else if (opt.pon && (opt.tile >= 31 || Math.random() < 0.45)) {
+          room.pendingClaims.responses.set(seatIdx, { action: 'pon' });
+        } else {
+          room.pendingClaims.responses.set(seatIdx, { action: 'pass' });
+        }
+        resolvePendingClaims(room);
+        return;
+      }
+    } else {
+      // 取消託管時若正好在自己回合，重新給予 15 秒操作時間
+      if (room.phase === 'discard' && room.turn === seatIdx) {
+        clearRoomTimer(room);
+        room.deadline = Date.now() + 15000;
+        room.timer = setTimeout(() => handleDiscard(room, seatIdx, room.hands[seatIdx].length - 1), 15000);
+      }
+    }
+
     broadcastRoom(room);
   });
 
@@ -919,6 +978,7 @@ io.on('connection', (socket) => {
           avatarId: persona.id,
           persona,
           isAI: true,
+          isAuto: false,
           connected: true
         };
       }
@@ -929,19 +989,19 @@ io.on('connection', (socket) => {
   socket.on('discard_tile', ({ index }) => {
     const { roomId, seatIdx } = socket.data || {};
     const room = rooms.get(roomId);
-    if (room) handleDiscard(room, seatIdx, index);
+    if (room && !room.seats[seatIdx]?.isAuto) handleDiscard(room, seatIdx, index);
   });
 
   socket.on('declare_self_kan', ({ type, tile }) => {
     const { roomId, seatIdx } = socket.data || {};
     const room = rooms.get(roomId);
-    if (room) handleSelfKan(room, seatIdx, type, Number(tile));
+    if (room && !room.seats[seatIdx]?.isAuto) handleSelfKan(room, seatIdx, type, Number(tile));
   });
 
   socket.on('declare_tsumo', () => {
     const { roomId, seatIdx } = socket.data || {};
     const room = rooms.get(roomId);
-    if (room && room.phase === 'discard' && room.turn === seatIdx) {
+    if (room && room.phase === 'discard' && room.turn === seatIdx && !room.seats[seatIdx]?.isAuto) {
       if (canHuWithMinFan(room, seatIdx, room.drawnTile, true)) {
         finishWin(room, seatIdx, seatIdx, room.drawnTile, true);
       }
