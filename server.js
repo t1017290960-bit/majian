@@ -10,12 +10,21 @@ const io = new Server(server);
 app.use(express.static(path.join(__dirname, 'public')));
 
 const WINDS = ['東', '南', '西', '北'];
-// 0-8: 1-9萬, 9-17: 1-9筒, 18-26: 1-9索, 27-33: 東南西北中發白, 34-37: 春夏秋冬, 38-41: 梅蘭菊竹
 const TILE_NAMES = Array.from({ length: 9 }, (_, i) => (i + 1) + '萬')
   .concat(Array.from({ length: 9 }, (_, i) => (i + 1) + '筒'))
   .concat(Array.from({ length: 9 }, (_, i) => (i + 1) + '索'))
   .concat(['東風', '南風', '西風', '北風', '紅中', '發財', '白板'])
   .concat(['1春', '2夏', '3秋', '4冬', '1梅', '2蘭', '3菊', '4竹']);
+
+// 港式雀館虛擬人物庫
+const AI_PERSONAS = [
+  { id: 'uncle_three', name: '雀神三叔', title: '深藏不露', quoteDiscard: '打呢隻試下水溫！', quoteCall: '好牌！碰落先講！', quoteWin: '承讓啦後生仔！' },
+  { id: 'sister_13', name: '旺角十三妹', title: '快狠準', quoteDiscard: '唔使諗，去馬！', quoteCall: '等你好耐啦，碰！', quoteWin: '呢鋪贏到開巷！' },
+  { id: 'barrister_chan', name: '中環大狀', title: '精算大師', quoteDiscard: '根據機率，打呢張最安全。', quoteCall: '計算之內，槓！', quoteWin: '完美勝訴，食胡！' },
+  { id: 'landlady_lau', name: '九龍包租婆', title: '氣場全開', quoteDiscard: '快啲出牌啦，趕時間收租呀！', quoteCall: '呢隻我都要，碰！', quoteWin: '下個月加租定係食呢鋪好呢？' },
+  { id: 'young_master', name: '尖沙咀少爺', title: '大牌專家', quoteDiscard: '濕濕碎，呢隻唔要。', quoteCall: '做大牌最緊要氣勢！', quoteWin: '哈哈，靚牌食出！' },
+  { id: 'uncle_po', name: '深水埗阿伯', title: '穩陣老手', quoteDiscard: '慢慢打，唔心急。', quoteCall: '執番隻先，吃！', quoteWin: '薑係老嘅辣！' }
+];
 
 const rooms = new Map();
 
@@ -231,7 +240,7 @@ function chooseAiDiscard(hand) {
   return bestIdx;
 }
 
-// ==================== 房間與大廳列表管理（無玩家自動取消） ====================
+// ==================== 房間與虛擬角色分配管理 ====================
 function clearRoomTimer(room) {
   if (room && room.timer) { clearTimeout(room.timer); room.timer = null; }
 }
@@ -251,6 +260,18 @@ function destroyRoomIfEmpty(room) {
   return false;
 }
 
+function pickUnusedPersona(room) {
+  const usedIds = new Set(room.seats.filter(Boolean).map(s => s.avatarId));
+  const pool = AI_PERSONAS.filter(p => !usedIds.has(p.id));
+  const list = pool.length > 0 ? pool : AI_PERSONAS;
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+function setSeatBubble(room, seat, text) {
+  if (!text) return;
+  room.bubbles[seat] = { text, id: Date.now() + Math.random() };
+}
+
 function createRoom(roomId, password, isPrivate, hostPlayerId) {
   return {
     id: roomId,
@@ -260,6 +281,7 @@ function createRoom(roomId, password, isPrivate, hostPlayerId) {
     minFan: 3,
     maxFan: 10,
     seats: [null, null, null, null],
+    bubbles: [null, null, null, null],
     scores: [25000, 25000, 25000, 25000],
     dealer: 0,
     roundWind: 0,
@@ -353,10 +375,13 @@ function sanitizeStateForSeat(room, mySeat) {
     seats: room.seats.map((s, idx) => s ? {
       seat: idx,
       name: s.name,
+      title: s.title || '',
+      avatarId: s.avatarId || 'uncle_three',
       isAI: s.isAI,
       connected: s.connected,
       isHost: s.playerId === room.hostPlayerId
     } : null),
+    bubbles: room.bubbles,
     scores: room.scores,
     dealer: room.dealer,
     roundWind: room.roundWind,
@@ -418,17 +443,21 @@ function convertSeatToAI(room, seatIdx, reasonText) {
     room.seats[seatIdx] = null;
     addLog(room, `${oldName} 已離開牌桌。`);
   } else {
+    const persona = pickUnusedPersona(room);
     room.seats[seatIdx] = {
       playerId: `ai_${seatIdx}_${Date.now()}`,
       socketId: null,
-      name: `電腦${WINDS[seatIdx]}家(接管)`,
+      name: persona.name,
+      title: persona.title,
+      avatarId: persona.id,
+      persona,
       isAI: true,
       connected: true
     };
-    addLog(room, `${oldName} 已離線，由【電腦${WINDS[seatIdx]}家】接管牌局。`);
+    setSeatBubble(room, seatIdx, '我來頂上呢個位！');
+    addLog(room, `${oldName} 已離線，由【${persona.name}】接管牌局。`);
   }
 
-  // 若房內已無任何在線真人，直接取消房間
   if (destroyRoomIfEmpty(room)) return;
 
   transferHostIfNeeded(room);
@@ -458,6 +487,7 @@ function drawPlayableTileForSeat(room, seat) {
     if (isFlower(t)) {
       room.flowers[seat].push(t);
       room.flowers[seat].sort((a, b) => a - b);
+      setSeatBubble(room, seat, `補花！摸到${TILE_NAMES[t]}🌸`);
       addLog(room, `🌸 ${room.seats[seat].name} 摸到花牌【${TILE_NAMES[t]}】，自動補花！`);
     } else {
       return t;
@@ -482,6 +512,7 @@ function startRound(room) {
   room.melds = [[], [], [], []];
   room.flowers = [[], [], [], []];
   room.rivers = [[], [], [], []];
+  room.bubbles = [null, null, null, null];
 
   for (let r = 0; r < 13; r++) {
     for (let p = 0; p < 4; p++) {
@@ -528,7 +559,7 @@ function beginTurn(room, seat, isRinshan = false) {
         return;
       }
       handleDiscard(room, seat, chooseAiDiscard(room.hands[seat]));
-    }, 600);
+    }, 650);
   } else {
     room.deadline = Date.now() + 15000;
     broadcastRoom(room);
@@ -548,7 +579,12 @@ function handleDiscard(room, seat, index) {
   room.drawnTile = null;
   room.rivers[seat].push(tile);
   room.lastDiscard = { seat, tile };
-  addLog(room, `${room.seats[seat].name} 打出【${TILE_NAMES[tile]}】`);
+
+  const actor = room.seats[seat];
+  if (actor && actor.isAI && actor.persona && Math.random() < 0.38) {
+    setSeatBubble(room, seat, actor.persona.quoteDiscard);
+  }
+  addLog(room, `${actor.name} 打出【${TILE_NAMES[tile]}】`);
 
   evaluateClaims(room, seat, tile);
 }
@@ -643,7 +679,12 @@ function executeCall(room, seat, type, handTilesToRemove) {
   }
   const meldTiles = [...handTilesToRemove, tile].sort((a, b) => a - b);
   room.melds[seat].push({ type, tiles: meldTiles });
-  addLog(room, `${room.seats[seat].name} 喊【${type === 'pon' ? '碰' : type === 'minkan' ? '明槓' : '吃'}】！`);
+
+  const actor = room.seats[seat];
+  if (actor && actor.isAI && actor.persona) {
+    setSeatBubble(room, seat, actor.persona.quoteCall);
+  }
+  addLog(room, `${actor.name} 喊【${type === 'pon' ? '碰' : type === 'minkan' ? '明槓' : '吃'}】！`);
 
   if (type === 'minkan') {
     beginTurn(room, seat, true);
@@ -654,8 +695,7 @@ function executeCall(room, seat, type, handTilesToRemove) {
   room.phase = 'discard';
   room.drawnTile = null;
 
-  const player = room.seats[seat];
-  if (player.isAI || !player.connected) {
+  if (actor.isAI || !actor.connected) {
     room.deadline = 0;
     broadcastRoom(room);
     room.timer = setTimeout(() => {
@@ -711,8 +751,13 @@ function finishWin(room, winnerSeat, fromSeat, winTile, isTsumo, isRinshan = fal
     room.scores[fromSeat] -= finalPts;
   }
 
+  const winner = room.seats[winnerSeat];
+  if (winner && winner.isAI && winner.persona) {
+    setSeatBubble(room, winnerSeat, winner.persona.quoteWin);
+  }
+
   const fanLabel = rawFan > cappedFan ? `${rawFan}番（封頂${cappedFan}番）` : `${rawFan}番`;
-  const headline = `🎉 ${room.seats[winnerSeat].name} ${isTsumo ? '自摸食胡！' : '食胡！'}`;
+  const headline = `🎉 ${winner.name} ${isTsumo ? '自摸食胡！' : '食胡！'}`;
   const sub = `${isTsumo ? '三家分付' : `${room.seats[fromSeat].name}出銃`} · 和了牌【${TILE_NAMES[winTile]}】 · ${fanLabel} (+${finalPts} 點)`;
   room.result = { headline, sub, winnerSeat, winTile, yaku, totalPts: finalPts };
   addLog(room, `${headline} ${sub}`);
@@ -734,9 +779,10 @@ io.on('connection', (socket) => {
     socket.emit('room_list_update', getPublicRoomList());
   });
 
-  socket.on('join_room', ({ roomId, password, isPrivate, playerId, playerName, targetSeat }) => {
+  socket.on('join_room', ({ roomId, password, isPrivate, playerId, playerName, avatarId, targetSeat }) => {
     const cleanRoomId = String(roomId || '').trim();
     const cleanPwd = String(password || '').trim();
+    const cleanAvatar = String(avatarId || 'uncle_three');
 
     if (!/^\d{6}$/.test(cleanRoomId)) {
       socket.emit('error_msg', '請輸入 6 位數字房號（例如 948721）！');
@@ -760,6 +806,7 @@ io.on('connection', (socket) => {
       if (room.seats[existingSeat].disconnectTimer) clearTimeout(room.seats[existingSeat].disconnectTimer);
       room.seats[existingSeat].socketId = socket.id;
       room.seats[existingSeat].connected = true;
+      room.seats[existingSeat].avatarId = cleanAvatar;
       socket.data = { roomId: cleanRoomId, seatIdx: existingSeat };
       addLog(room, `${room.seats[existingSeat].name} 重新連線回到牌桌！`);
       broadcastRoom(room);
@@ -778,6 +825,8 @@ io.on('connection', (socket) => {
         playerId,
         socketId: socket.id,
         name: String(playerName || `玩家${seatIdx + 1}`).slice(0, 12),
+        title: '雀館玩家',
+        avatarId: cleanAvatar,
         isAI: false,
         connected: true,
         disconnectTimer: null
@@ -790,7 +839,7 @@ io.on('connection', (socket) => {
     }
 
     const availableAiSeats = room.seats
-      .map((s, idx) => (s && s.isAI) ? { seat: idx, wind: WINDS[idx], name: s.name, score: room.scores[idx] } : null)
+      .map((s, idx) => (s && s.isAI) ? { seat: idx, wind: WINDS[idx], name: s.name, avatarId: s.avatarId, score: room.scores[idx] } : null)
       .filter(Boolean);
 
     if (availableAiSeats.length === 0) {
@@ -817,6 +866,8 @@ io.on('connection', (socket) => {
       playerId,
       socketId: socket.id,
       name: String(playerName || `玩家${chosenIdx + 1}`).slice(0, 12),
+      title: '雀館玩家',
+      avatarId: cleanAvatar,
       isAI: false,
       connected: true,
       disconnectTimer: null
@@ -859,7 +910,17 @@ io.on('connection', (socket) => {
 
     for (let i = 0; i < 4; i++) {
       if (!room.seats[i]) {
-        room.seats[i] = { playerId: `ai_${i}`, socketId: null, name: `電腦${WINDS[i]}家`, isAI: true, connected: true };
+        const persona = pickUnusedPersona(room);
+        room.seats[i] = {
+          playerId: `ai_${i}_${Date.now()}`,
+          socketId: null,
+          name: persona.name,
+          title: persona.title,
+          avatarId: persona.id,
+          persona,
+          isAI: true,
+          connected: true
+        };
       }
     }
     startRound(room);
@@ -912,7 +973,6 @@ io.on('connection', (socket) => {
     const p = room.seats[seatIdx];
     p.connected = false;
 
-    // 若房內已無任何在線真人，直接取消房間
     if (destroyRoomIfEmpty(room)) return;
 
     addLog(room, `⚠️ ${p.name} 暫時斷線（系統暫時代打，60秒未歸將由電腦接管）。`);
