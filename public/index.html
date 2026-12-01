@@ -328,10 +328,10 @@ body {
 </head>
 <body class="p-2.5 sm:p-3 max-w-5xl mx-auto">
 
-  <!-- 1. 房間大廳（含即時已開房間清單 + 選擇虛擬人物頭像） -->
+  <!-- 1. 房間大廳 -->
   <section id="lobbyBox" class="bg-black/45 backdrop-blur p-5 sm:p-6 rounded-2xl border border-white/15 max-w-lg mx-auto mt-5 shadow-2xl">
     <h1 class="text-2xl font-black text-amber-300 text-center">🀄 正宗香港麻將館（144張）</h1>
-    <p class="text-xs text-center text-emerald-100/70 mt-1 mb-4">精雕立體牌面 · 港風虛擬人物對戰 · 底部固定手牌操作台</p>
+    <p class="text-xs text-center text-emerald-100/70 mt-1 mb-4">精雕立體牌面 · 港風虛擬人物對戰 · 一鍵智能託管</p>
 
     <div id="joinFormBox" class="space-y-3">
       <div>
@@ -452,7 +452,7 @@ body {
       <button id="btnNextGame" class="mt-2.5 px-5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-sm">繼續下一局</button>
     </div>
 
-    <!-- 底部固定第一人稱自家手牌操作台（永遠固定在視窗下方） -->
+    <!-- 底部固定第一人稱自家手牌操作台 -->
     <div class="sticky-hand-dock">
       <div class="flex flex-wrap justify-between items-center gap-2 mb-1.5">
         <div class="flex items-center gap-2 relative">
@@ -466,7 +466,19 @@ body {
             </div>
           </div>
         </div>
-        <span id="ruleHintBadge" class="text-[11px] text-amber-200/80 font-bold">目前規矩：3 番起胡 · 10 番封頂</span>
+
+        <div class="flex items-center gap-2">
+          <span id="ruleHintBadge" class="hidden sm:inline text-[11px] text-amber-200/80 font-bold">目前規矩：3 番起胡 · 10 番封頂</span>
+          <button id="btnAutoPlay" type="button" class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-emerald-200 border border-white/20 text-xs font-black transition">
+            🤖 開啟託管
+          </button>
+        </div>
+      </div>
+
+      <!-- 託管狀態提示橫幅 -->
+      <div id="autoBanner" class="hidden mb-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400 text-center text-xs font-black text-amber-200 flex justify-center items-center gap-3">
+        <span>🤖 智能託管代打中（系統將自動幫你出牌、碰牌及食胡）</span>
+        <button type="button" onclick="toggleAutoPlay()" class="px-2.5 py-0.5 rounded bg-amber-400 text-slate-950 font-black text-[11px]">取消託管</button>
       </div>
 
       <!-- 單行固定不換行手牌列 -->
@@ -484,7 +496,7 @@ body {
         <div id="chiOptions" class="flex flex-wrap justify-center gap-3"></div>
       </div>
 
-      <!-- 操作按鈕列（永遠可見） -->
+      <!-- 操作按鈕列 -->
       <div class="flex flex-wrap justify-center items-center gap-2 mt-2">
         <button id="btnDiscard" class="px-5 py-1.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-black text-sm shadow disabled:opacity-35">拍出選中牌</button>
         <div id="selfKanBtns" class="inline-flex flex-wrap gap-2"></div>
@@ -619,7 +631,7 @@ function checkWinLocal(handArr, meldsCount) {
 }
 function computeWaitsMap(state) {
   const map = new Map();
-  if (!state || state.phase !== 'discard' || state.turn !== state.mySeat) return map;
+  if (!state || state.phase !== 'discard' || state.turn !== state.mySeat || state.myIsAuto) return map;
   const hand = state.myHand;
   const meldsCount = state.melds[state.mySeat].length;
   const visible = getCounts([...hand, ...state.rivers.flat(), ...state.melds.flatMap(m => m.flatMap(x => x.tiles.filter(t => t >= 0)))]);
@@ -864,6 +876,11 @@ $('btnSound').onclick = () => {
   $('btnSound').textContent = soundOn ? '🔊 音效開' : '🔇 靜音';
 };
 
+window.toggleAutoPlay = () => {
+  socket.emit('toggle_auto_play');
+};
+$('btnAutoPlay').onclick = window.toggleAutoPlay;
+
 $('btnRefreshRooms').onclick = () => socket.emit('get_room_list');
 
 socket.on('room_list_update', (rooms) => {
@@ -985,7 +1002,7 @@ $('selectMinFan').onchange = () => socket.emit('update_rules', { minFan: Number(
 $('selectMaxFan').onchange = () => socket.emit('update_rules', { minFan: Number($('selectMinFan').value), maxFan: Number($('selectMaxFan').value) });
 
 $('btnDiscard').onclick = () => {
-  if (selectedIdx >= 0) {
+  if (selectedIdx >= 0 && !gameState?.myIsAuto) {
     socket.emit('discard_tile', { index: selectedIdx });
     selectedIdx = -1;
   }
@@ -1041,7 +1058,6 @@ function renderState(state) {
     }
     prevMeldLens[s] = curMeldLen;
 
-    // 虛擬人物語音氣泡觸發
     const b = state.bubbles && state.bubbles[s];
     if (b && b.id !== seenBubbleIds[s]) {
       seenBubbleIds[s] = b.id;
@@ -1062,6 +1078,18 @@ function renderState(state) {
   $('roomBadge').textContent = `房號 #${state.roomId}${state.hasPassword ? ' 🔒' : ''}`;
   $('hostBadge').classList.toggle('hidden', !state.isHost);
   $('btnStartAi').classList.toggle('hidden', !(state.isHost && state.phase === 'lobby'));
+
+  // 託管狀態 UI 同步
+  const myIsAuto = Boolean(state.myIsAuto);
+  $('autoBanner').classList.toggle('hidden', !myIsAuto);
+  const autoBtn = $('btnAutoPlay');
+  if (myIsAuto) {
+    autoBtn.textContent = '🤖 託管中（點擊取消）';
+    autoBtn.className = 'px-3 py-1 rounded-lg bg-amber-400 text-slate-950 border border-amber-200 text-xs font-black shadow animate-pulse';
+  } else {
+    autoBtn.textContent = '🤖 開啟託管';
+    autoBtn.className = 'px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-emerald-200 border border-white/20 text-xs font-black transition';
+  }
 
   const minFan = state.minFan ?? 3;
   const maxFan = state.maxFan ?? 10;
@@ -1126,7 +1154,9 @@ function renderState(state) {
       ? `<div class="flex items-center justify-center gap-1.5 mb-1 relative">
           <div class="avatar-badge">${getAvatarSVG(info.avatarId)}</div>
           <div class="text-left leading-tight">
-            <div class="text-[11px] font-black text-amber-200">${info.isHost ? '👑' : ''}${info.name}</div>
+            <div class="text-[11px] font-black text-amber-200">
+              ${info.isHost ? '👑' : ''}${info.name}${info.isAuto ? '<span class="ml-1 px-1 rounded bg-amber-400 text-slate-950 text-[9px]">託管</span>' : ''}
+            </div>
             <div class="text-[10px] text-emerald-200/85 font-mono">${state.scores[s]}</div>
           </div>
           ${bubbleHtml}
@@ -1143,7 +1173,6 @@ function renderState(state) {
   $('seatLeft').innerHTML = renderOpp(leftSeat, 'left');
   $('seatRight').innerHTML = renderOpp(rightSeat, 'right');
 
-  // 自家虛擬頭像與氣泡
   const myInfo = state.seats[me];
   $('myAvatarBox').innerHTML = getAvatarSVG(myInfo ? myInfo.avatarId : selectedAvatarId);
   const myBubble = state.bubbles && state.bubbles[me];
@@ -1176,7 +1205,7 @@ function renderState(state) {
   renderRiver('riverTop', topSeat);
   renderRiver('riverLeft', leftSeat);
 
-  const isMyDiscard = state.phase === 'discard' && state.turn === me;
+  const isMyDiscard = state.phase === 'discard' && state.turn === me && !myIsAuto;
   if (isMyDiscard && selectedIdx < 0) selectedIdx = state.myHand.length - 1;
   const waitsMap = computeWaitsMap(state);
 
@@ -1184,7 +1213,7 @@ function renderState(state) {
   $('myScoreBadge').textContent = `${state.scores[me].toLocaleString()} 點`;
 
   $('myHandArea').innerHTML = state.myHand.map((t, idx) => {
-    const isDrawn = isMyDiscard && idx === state.myHand.length - 1 && state.myHand.length % 3 === 2;
+    const isDrawn = (state.phase === 'discard' && state.turn === me) && idx === state.myHand.length - 1 && state.myHand.length % 3 === 2;
     const hasWait = isMyDiscard && waitsMap.has(t);
     return `<button class="tile ${isMyDiscard && selectedIdx === idx ? 'selected' : ''} ${isDrawn ? 'drawn-gap' : ''} ${hasWait ? 'tenpai-hint' : ''}" data-idx="${idx}" ${isMyDiscard ? '' : 'disabled'}>${buildTileSVG(t)}</button>`;
   }).join('');
@@ -1211,6 +1240,7 @@ function renderState(state) {
 
   document.querySelectorAll('#myHandArea .tile').forEach(btn => {
     btn.onclick = () => {
+      if (myIsAuto) return;
       const idx = Number(btn.dataset.idx);
       if (selectedIdx === idx) {
         socket.emit('discard_tile', { index: idx });
@@ -1230,7 +1260,7 @@ function renderState(state) {
     </button>`
   ).join('');
 
-  const claim = state.myClaimOptions;
+  const claim = myIsAuto ? null : state.myClaimOptions;
   if (claim && claim.chiCombos && claim.chiCombos.length > 1) {
     $('chiOptions').innerHTML = claim.chiCombos.map((combo, idx) => {
       const allThree = [...combo, claim.tile].sort((a, b) => a - b);
@@ -1243,7 +1273,7 @@ function renderState(state) {
   }
 
   $('btnDiscard').disabled = !isMyDiscard || selectedIdx < 0;
-  $('btnTsumo').classList.toggle('hidden', !state.canTsumo);
+  $('btnTsumo').classList.toggle('hidden', !state.canTsumo || myIsAuto);
   $('btnRon').classList.toggle('hidden', !claim?.ron);
   $('btnPon').classList.toggle('hidden', !claim?.pon);
   $('btnKan').classList.toggle('hidden', !claim?.kan);
