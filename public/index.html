@@ -937,7 +937,7 @@ let prevPhase = 'lobby';
 let prevRiverLens = [0, 0, 0, 0];
 let prevMeldLens = [0, 0, 0, 0];
 let seenBubbleIds = [0, 0, 0, 0];
-let activeBubbleTimers = [null, null, null, null];
+let bubbleExpireAt = [0, 0, 0, 0];
 let prevWasMyTurn = false;
 
 let playerId = localStorage.getItem('mj_player_id') || ('p_' + Math.random().toString(36).slice(2, 10));
@@ -1036,7 +1036,7 @@ function submitJoin(targetSeat = -1, asSpectator = false) {
   const password = $('inputPwd').value.trim();
   const isPrivate = $('chkPrivate').checked;
   if (!/^\d{6}$/.test(roomId)) { alert('請輸入 6 位數字房號！'); return; }
-  prevRiverLens = [0, 0, 0, 0]; prevMeldLens = [0, 0, 0, 0]; seenBubbleIds = [0, 0, 0, 0];
+  prevRiverLens = [0, 0, 0, 0]; prevMeldLens = [0, 0, 0, 0]; seenBubbleIds = [0, 0, 0, 0]; bubbleExpireAt = [0, 0, 0, 0];
   requestScreenWakeLock();
   socket.emit('join_room', { roomId, password, isPrivate, playerId, playerName: name, avatarId: selectedAvatarId, targetSeat, asSpectator });
 }
@@ -1160,8 +1160,11 @@ function renderState(state) {
     const b = state.bubbles && state.bubbles[s];
     if (b && b.id !== seenBubbleIds[s]) {
       seenBubbleIds[s] = b.id;
-      if (activeBubbleTimers[s]) clearTimeout(activeBubbleTimers[s]);
-      activeBubbleTimers[s] = setTimeout(() => { const el = document.getElementById(`bubble_${s}`); if (el) el.remove(); }, 2500);
+      if (s === me && typeof b.text === 'string' && b.text.startsWith('補花')) {
+        bubbleExpireAt[s] = 0;
+      } else {
+        bubbleExpireAt[s] = Date.now() + 2200;
+      }
     }
   }
 
@@ -1257,8 +1260,9 @@ function renderState(state) {
     }).join(' ');
 
     const b = state.bubbles && state.bubbles[s];
+    const showBubble = b && Date.now() < bubbleExpireAt[s];
     const bubblePos = sideDir === 'left' ? 'left: 68px; top: 2px;' : sideDir === 'right' ? 'right: 68px; top: 2px;' : 'top: 32px; left: 50%; transform: translateX(-50%);';
-    const bubbleHtml = b ? `<div id="bubble_${s}" class="speech-bubble" style="${bubblePos}">${b.text}</div>` : '';
+    const bubbleHtml = showBubble ? `<div id="bubble_${s}" class="speech-bubble" style="${bubblePos}">${b.text}</div>` : '';
 
     const avatarHtml = info
       ? `<div class="flex items-center justify-center gap-1 mb-0.5 relative">
@@ -1281,7 +1285,8 @@ function renderState(state) {
   const myInfo = state.seats[me];
   $('myAvatarBox').innerHTML = getAvatarSVG(myInfo ? myInfo.avatarId : selectedAvatarId);
   const myBubble = state.bubbles && state.bubbles[me];
-  $('myBubbleBox').innerHTML = myBubble ? `<div id="bubble_${me}" class="speech-bubble" style="bottom: 38px; left: 0;">${myBubble.text}</div>` : '';
+  const showMyBubble = myBubble && Date.now() < bubbleExpireAt[me] && !String(myBubble.text || '').startsWith('補花');
+  $('myBubbleBox').innerHTML = showMyBubble ? `<div id="bubble_${me}" class="speech-bubble" style="bottom: 38px; left: 0;">${myBubble.text}</div>` : '';
 
   const myFlowers = (state.flowers && state.flowers[me]) ? state.flowers[me] : [];
   $('myFlowersBadge').innerHTML = myFlowers.map(f => `<span class="opp-meld-tile">${buildTileSVG(f)}</span>`).join('');
@@ -1303,7 +1308,10 @@ function renderState(state) {
   if (isMyDiscard && !prevWasMyTurn) triggerHaptic([35, 30, 35]);
   prevWasMyTurn = isMyDiscard;
 
-  if (isMyDiscard && selectedIdx < 0) selectedIdx = state.myHand.length - 1;
+  if (!isMyDiscard) selectedIdx = -1;
+  if (isMyDiscard && (selectedIdx < 0 || selectedIdx >= state.myHand.length)) {
+    selectedIdx = state.myHand.length - 1;
+  }
   highlightTileId = (selectedIdx >= 0 && selectedIdx < state.myHand.length) ? state.myHand[selectedIdx] : -1;
   const waitsMap = computeWaitsMap(state);
 
@@ -1328,30 +1336,45 @@ function renderState(state) {
   document.querySelectorAll('#myHandArea .tile').forEach(btn => {
     const idx = Number(btn.dataset.idx);
     const tileId = state.myHand[idx];
-    let touchStartY = 0, isSwiping = false;
+    let touchStartY = 0;
+    let isSwiping = false;
+    let justSelectedByTouch = false;
 
     const selectThisTile = () => {
-      selectedIdx = idx; highlightTileId = tileId;
+      selectedIdx = idx;
+      highlightTileId = tileId;
       document.querySelectorAll('#myHandArea .tile').forEach((b, i) => b.classList.toggle('selected', i === idx));
-      renderRiver('riverBottom', me); renderRiver('riverRight', rightSeat); renderRiver('riverTop', topSeat); renderRiver('riverLeft', leftSeat);
+      renderRiver('riverBottom', me);
+      renderRiver('riverRight', rightSeat);
+      renderRiver('riverTop', topSeat);
+      renderRiver('riverLeft', leftSeat);
       updateWaitBar();
     };
     const fireDiscard = () => {
-      hideMagnifier(); triggerHaptic([25]);
+      hideMagnifier();
+      triggerHaptic([25]);
       socket.emit('discard_tile', { index: idx });
-      selectedIdx = -1; highlightTileId = -1;
+      selectedIdx = -1;
+      highlightTileId = -1;
     };
 
     btn.addEventListener('touchstart', (e) => {
       if (myIsAuto || !isMyDiscard) return;
-      touchStartY = e.touches[0].clientY; isSwiping = false;
-      triggerHaptic([12]); showMagnifier(tileId);
-      if (selectedIdx !== idx) selectThisTile();
+      touchStartY = e.touches[0].clientY;
+      isSwiping = false;
+      justSelectedByTouch = false;
+      triggerHaptic([12]);
+      showMagnifier(tileId);
+      if (selectedIdx !== idx) {
+        selectThisTile();
+        justSelectedByTouch = true;
+      }
     }, { passive: true });
 
     btn.addEventListener('touchmove', (e) => {
       if (myIsAuto || !isMyDiscard) return;
-      const touch = e.touches[0], dy = touchStartY - touch.clientY;
+      const touch = e.touches[0];
+      const dy = touchStartY - touch.clientY;
       if (dy > 20) {
         isSwiping = true;
         btn.style.transform = `translateY(${-Math.min(dy, 50)}px) scale(1.08)`;
@@ -1360,9 +1383,12 @@ function renderState(state) {
         if (tileBtn && tileBtn.dataset.idx !== undefined) {
           const hoverIdx = Number(tileBtn.dataset.idx);
           if (hoverIdx !== selectedIdx) {
-            selectedIdx = hoverIdx; highlightTileId = state.myHand[hoverIdx];
+            selectedIdx = hoverIdx;
+            highlightTileId = state.myHand[hoverIdx];
+            justSelectedByTouch = true;
             document.querySelectorAll('#myHandArea .tile').forEach((b, i) => b.classList.toggle('selected', i === hoverIdx));
-            showMagnifier(highlightTileId); updateWaitBar();
+            showMagnifier(highlightTileId);
+            updateWaitBar();
           }
         }
       }
@@ -1373,12 +1399,17 @@ function renderState(state) {
       btn.style.transform = '';
       const dy = touchStartY - e.changedTouches[0].clientY;
       hideMagnifier();
-      if (dy > 32) fireDiscard();
+      if (dy > 36) fireDiscard();
     });
 
     btn.onclick = () => {
       if (myIsAuto || !isMyDiscard || isSwiping) return;
-      if (selectedIdx === idx) fireDiscard(); else selectThisTile();
+      if (justSelectedByTouch) {
+        justSelectedByTouch = false;
+        return;
+      }
+      if (selectedIdx === idx) fireDiscard();
+      else selectThisTile();
     };
   });
 
@@ -1470,8 +1501,16 @@ window.pickChiCombo = (idx) => {
 };
 
 setInterval(() => {
+  const now = Date.now();
+  for (let s = 0; s < 4; s++) {
+    if (bubbleExpireAt[s] > 0 && now >= bubbleExpireAt[s]) {
+      bubbleExpireAt[s] = 0;
+      const el = document.getElementById(`bubble_${s}`);
+      if (el) el.remove();
+    }
+  }
   if (!gameState || !gameState.deadline) { $('timerText').textContent = ''; return; }
-  const left = Math.max(0, Math.ceil((gameState.deadline - Date.now()) / 1000));
+  const left = Math.max(0, Math.ceil((gameState.deadline - now) / 1000));
   $('timerText').textContent = left > 0 ? `${left}s` : '';
 }, 300);
 </script>
