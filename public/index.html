@@ -31,19 +31,19 @@ html, body {
 .app-shell {
   height: 100dvh;
   padding: max(4px, env(safe-area-inset-top)) 6px max(4px, env(safe-area-inset-bottom));
-  max-width: 980px;
+  max-width: 1180px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
 }
 
-/* ==================== 1. 擬真立體麻將牌 ==================== */
+/* ==================== 1. 擬真立體麻將牌（已放大） ==================== */
 .tile {
   position: relative;
-  width: 48px;
-  height: 68px;
-  padding: 6px 2.5px 2.5px;
-  border-radius: 7px;
+  width: 58px;
+  height: 82px;
+  padding: 7px 3px 3px;
+  border-radius: 8px;
   background:
     linear-gradient(180deg,
       #145338 0%,
@@ -74,14 +74,14 @@ html, body {
   box-shadow: 0 14px 0 #b89128, 0 18px 20px rgba(0, 0, 0, 0.85);
   z-index: 15;
 }
-.tile.drawn-gap { margin-left: 8px; }
+.tile.drawn-gap { margin-left: 10px; }
 .tile.tenpai-hint::after {
   content: '聽';
   position: absolute;
   top: -7px; right: -3px;
   background: #f59e0b;
   color: #0f172a;
-  font-size: 9px; font-weight: 900;
+  font-size: 10px; font-weight: 900;
   padding: 0 4px; border-radius: 99px;
   border: 1px solid #fef08a;
   z-index: 5;
@@ -100,8 +100,8 @@ html, body {
 .win-showcase-tile {
   position: relative;
   display: inline-flex;
-  width: 30px;
-  height: 42px;
+  width: 34px;
+  height: 48px;
   padding: 4px 1.5px 1.5px;
   border-radius: 5px;
   background: linear-gradient(180deg, #145338 0%, #257a55 11%, #fcfaf0 18%, #efe9d5 100%);
@@ -136,7 +136,7 @@ html, body {
 .mobile-magnifier {
   position: fixed;
   left: 50%;
-  bottom: 145px;
+  bottom: 155px;
   transform: translateX(-50%);
   z-index: 80;
   pointer-events: none;
@@ -145,7 +145,7 @@ html, body {
   align-items: center;
 }
 .mag-card {
-  width: 64px; height: 90px; padding: 7px 4px 4px; border-radius: 10px;
+  width: 72px; height: 100px; padding: 7px 4px 4px; border-radius: 10px;
   background: linear-gradient(180deg, #145338 0%, #257a55 12%, #fcfaf0 18%, #f2eee0 100%);
   border: 2px solid #fde047;
   box-shadow: 0 12px 26px rgba(0,0,0,0.85);
@@ -164,8 +164,8 @@ html, body {
 
 /* ==================== 3. 頭像與氣泡 ==================== */
 .avatar-badge {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
   overflow: hidden;
   border: 1.5px solid #fbbf24;
@@ -179,9 +179,9 @@ html, body {
   z-index: 35;
   background: #fffbeb;
   color: #1e293b;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 900;
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: 10px;
   border: 1.5px solid #f59e0b;
   box-shadow: 0 4px 10px rgba(0,0,0,0.55);
@@ -213,7 +213,7 @@ html, body {
   to { transform: translateX(-1150px); }
 }
 
-/* ==================== 4. 中央牌桌（最大化空間） ==================== */
+/* ==================== 4. 中央牌桌（放大牌面與牌河空間） ==================== */
 .table-stage { flex: 1; display: flex; align-items: stretch; min-height: 0; padding: 2px 0; }
 .mahjong-felt {
   position: relative;
@@ -226,8 +226,8 @@ html, body {
     repeating-linear-gradient(45deg, #136146 0px, #136146 2px, #11583f 2px, #11583f 4px);
   box-shadow: inset 0 0 0 2px #c58c53, inset 0 0 40px #031f17cc;
   display: grid;
-  grid-template-columns: 145px 1fr 145px;
-  grid-template-rows: 84px 1fr 54px;
+  grid-template-columns: 165px 1fr 165px;
+  grid-template-rows: 96px 1fr 64px;
   padding: 6px;
   overflow: hidden;
 }
@@ -244,67 +244,67 @@ html, body {
 .opp-right { grid-column: 3; grid-row: 2; flex-direction: column; }
 
 .stand-back {
-  display: inline-block; width: 18px; height: 25px; margin: 0 1px; border-radius: 3px;
+  display: inline-block; width: 22px; height: 31px; margin: 0 1px; border-radius: 3.5px;
   background: linear-gradient(180deg, #f3efe0 0%, #dcd5be 15%, #2d7a58 17%, #1b543b 85%, #113827 100%);
   border: 1px solid #d5cfb8; box-shadow: 0 2px 0 #0d2b1e;
 }
 .side-back {
-  display: block; width: 20px; height: 10px; margin: 1px 0; border-radius: 2.5px;
+  display: block; width: 24px; height: 12px; margin: 1px 0; border-radius: 3px;
   background: linear-gradient(90deg, #f3efe0 0%, #dcd5be 18%, #2d7a58 20%, #1b543b 100%);
   border: 1px solid #cfc9b2; box-shadow: 0 1.5px 0 #0d2b1e;
 }
 
 .opp-meld-tile {
-  display: inline-flex; width: 20px; height: 28px; padding: 2px 1.5px 1.5px;
+  display: inline-flex; width: 27px; height: 37px; padding: 3px 1.5px 1.5px;
   background: linear-gradient(180deg, #1b6344 0%, #dcd5be 15%, #fcfaf0 22%, #efe9d5 100%);
-  border: 1px solid #cfc9b2; border-radius: 3px; box-shadow: 0 1.5px 0 #7b7562;
+  border: 1px solid #cfc9b2; border-radius: 4px; box-shadow: 0 1.5px 0 #7b7562;
 }
 .opp-meld-tile .face { width: 100%; height: 100%; border-radius: 2px; background: #fcfaf0; display: flex; align-items: center; justify-content: center; }
 .opp-meld-tile svg { width: 100%; height: 100%; display: block; }
 .opp-meld-tile.ankan-back { background: linear-gradient(180deg, #f3efe0 0%, #2d7a58 18%, #16422f 100%); }
 
 .side-meld-tile {
-  display: flex; width: 26px; height: 18px; padding: 1.5px 1.5px 1.5px 2.5px;
+  display: flex; width: 34px; height: 24px; padding: 1.5px 1.5px 1.5px 3px;
   background: linear-gradient(90deg, #1b6344 0%, #dcd5be 14%, #fcfaf0 20%, #efe9d5 100%);
-  border: 1px solid #cfc9b2; border-radius: 3px; box-shadow: 0 1.5px 0 #7b7562;
+  border: 1px solid #cfc9b2; border-radius: 3.5px; box-shadow: 0 1.5px 0 #7b7562;
   align-items: center; justify-content: center; overflow: hidden;
 }
 .side-meld-tile .face { width: 100%; height: 100%; border-radius: 2px; background: #fcfaf0; display: flex; align-items: center; justify-content: center; }
-.side-meld-tile.rot-left svg { transform: rotate(90deg); width: 16px; height: 23px; flex-shrink: 0; }
-.side-meld-tile.rot-right svg { transform: rotate(-90deg); width: 16px; height: 23px; flex-shrink: 0; }
+.side-meld-tile.rot-left svg { transform: rotate(90deg); width: 21px; height: 30px; flex-shrink: 0; }
+.side-meld-tile.rot-right svg { transform: rotate(-90deg); width: 21px; height: 30px; flex-shrink: 0; }
 .side-meld-tile.ankan-back { background: linear-gradient(90deg, #f3efe0 0%, #2d7a58 18%, #16422f 100%); }
 
 .center-pit {
   grid-column: 2; grid-row: 2; position: relative;
-  display: grid; grid-template-columns: 1fr 104px 1fr; grid-template-rows: 1fr 88px 1fr;
-  gap: 2px; align-items: center; justify-items: center;
+  display: grid; grid-template-columns: 1fr 112px 1fr; grid-template-rows: 1fr 94px 1fr;
+  gap: 3px; align-items: center; justify-items: center;
 }
 
 .center-compass {
-  grid-column: 2; grid-row: 2; width: 100px; height: 84px;
+  grid-column: 2; grid-row: 2; width: 106px; height: 88px;
   background: radial-gradient(circle, #0d2e26, #061a15);
   border: 2px solid #c58c53; border-radius: 12px;
   box-shadow: 0 4px 12px #00000099;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   position: relative; z-index: 5;
 }
-.wind-indicator { position: absolute; font-size: 10px; font-weight: 900; padding: 0 5px; border-radius: 4px; color: #94a3b8; }
+.wind-indicator { position: absolute; font-size: 11px; font-weight: 900; padding: 0 5px; border-radius: 4px; color: #94a3b8; }
 .wind-indicator.active { background: #f59e0b; color: #0f172a; box-shadow: 0 0 8px #fbbf24; }
 .wind-top { top: 3px; } .wind-bottom { bottom: 3px; } .wind-left { left: 4px; } .wind-right { right: 4px; }
 
-.river-zone { display: flex; flex-wrap: wrap; gap: 2px; max-width: 160px; min-height: 28px; padding: 2px; border-radius: 6px; background: rgba(0, 0, 0, 0.14); }
+.river-zone { display: flex; flex-wrap: wrap; gap: 2.5px; max-width: 210px; min-height: 36px; padding: 3px; border-radius: 7px; background: rgba(0, 0, 0, 0.16); }
 .rz-top { grid-column: 2; grid-row: 1; align-self: end; justify-content: center; }
 .rz-bottom { grid-column: 2; grid-row: 3; align-self: start; justify-content: center; }
-.rz-left { grid-column: 1; grid-row: 2; justify-self: end; max-width: 136px; }
-.rz-right { grid-column: 3; grid-row: 2; justify-self: start; max-width: 136px; }
+.rz-left { grid-column: 1; grid-row: 2; justify-self: end; max-width: 185px; }
+.rz-right { grid-column: 3; grid-row: 2; justify-self: start; max-width: 185px; }
 
 .river-tile {
-  display: inline-flex; width: 22px; height: 30px; padding: 2px 1.5px 1.5px;
+  display: inline-flex; width: 29px; height: 40px; padding: 3px 1.5px 1.5px;
   background: linear-gradient(180deg, #1b6344 0%, #dcd5be 15%, #fcfaf0 22%, #efe9d5 100%);
-  border: 1px solid #cfc9b2; border-radius: 3.5px; box-shadow: 0 1.5px 0 #7b7562;
+  border: 1px solid #cfc9b2; border-radius: 4px; box-shadow: 0 1.5px 0 #7b7562;
   position: relative;
 }
-.river-tile .face { width: 100%; height: 100%; border-radius: 2px; background: #fcfaf0; display: flex; align-items: center; justify-content: center; }
+.river-tile .face { width: 100%; height: 100%; border-radius: 2.5px; background: #fcfaf0; display: flex; align-items: center; justify-content: center; }
 .river-tile svg { width: 100%; height: 100%; display: block; }
 .river-tile.ankan-back { background: linear-gradient(180deg, #f3efe0 0%, #2d7a58 18%, #16422f 100%); }
 .river-tile.same-highlight { outline: 2px solid #38bdf8; box-shadow: 0 0 10px #38bdf8; transform: scale(1.12); z-index: 12; }
@@ -313,7 +313,7 @@ html, body {
 .fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
 .hand-slam-actor { position: absolute; display: flex; flex-direction: column; align-items: center; opacity: 0; }
 .slam-tile-card {
-  width: 42px; height: 60px; padding: 5px 2.5px 2.5px; border-radius: 7px;
+  width: 48px; height: 68px; padding: 5px 2.5px 2.5px; border-radius: 7px;
   background: linear-gradient(180deg, #145338 0%, #257a55 12%, #fcfaf0 18%, #f2eee0 100%);
   box-shadow: 0 8px 20px #000000cc, 0 0 0 2px #fbbf24;
   display: flex; align-items: center; justify-content: center;
@@ -349,29 +349,34 @@ html, body {
 
 @media (max-width: 760px) {
   .mahjong-felt {
-    grid-template-columns: 72px 1fr 72px;
-    grid-template-rows: 76px 1fr 48px;
+    grid-template-columns: 78px 1fr 78px;
+    grid-template-rows: 82px 1fr 52px;
     border-width: 4px;
     border-radius: 16px;
     padding: 3px;
   }
-  .center-pit { grid-template-columns: 1fr 76px 1fr; grid-template-rows: 1fr 70px 1fr; gap: 1px; }
-  .center-compass { width: 74px; height: 68px; border-width: 1.5px; }
+  .center-pit { grid-template-columns: 1fr 78px 1fr; grid-template-rows: 1fr 72px 1fr; gap: 1px; }
+  .center-compass { width: 76px; height: 70px; border-width: 1.5px; }
   .wind-indicator { font-size: 9px; padding: 0 3px; }
   .tile {
-    width: calc((100vw - 38px) / 14.2);
-    max-width: 38px;
-    min-width: 22px;
-    height: 52px;
+    width: calc((100vw - 32px) / 14.1);
+    max-width: 42px;
+    min-width: 24px;
+    height: 58px;
     padding: 4px 1.5px 2px;
-    border-radius: 5px;
+    border-radius: 5.5px;
   }
-  .win-showcase-tile { width: 24px; height: 34px; padding: 3px 1.5px 1.5px; }
+  .win-showcase-tile { width: 26px; height: 36px; padding: 3px 1.5px 1.5px; }
   .tile.drawn-gap { margin-left: 5px; }
   .tile.selected { transform: translateY(-12px) scale(1.06); }
-  .river-tile { width: 18px; height: 25px; padding: 2px 1px 1px; }
-  .stand-back { width: 13px; height: 18px; }
-  .side-back { width: 15px; height: 7.5px; }
+  .river-zone { max-width: 145px; gap: 1.5px; padding: 2px; }
+  .rz-left, .rz-right { max-width: 112px; }
+  .river-tile { width: 21px; height: 29px; padding: 2px 1px 1px; }
+  .opp-meld-tile { width: 20px; height: 28px; padding: 2px 1px 1px; }
+  .side-meld-tile { width: 26px; height: 18px; }
+  .side-meld-tile.rot-left svg, .side-meld-tile.rot-right svg { width: 16px; height: 22px; }
+  .stand-back { width: 14px; height: 20px; }
+  .side-back { width: 16px; height: 8px; }
   .avatar-badge { width: 28px; height: 28px; }
   .sticky-hand-dock { padding: 5px 6px; border-radius: 14px; }
   .call-banner { font-size: 34px; padding: 4px 16px; }
@@ -579,7 +584,7 @@ html, body {
         </div>
       </div>
 
-      <div id="myHandArea" class="flex flex-nowrap justify-center items-end gap-[2px] sm:gap-1.5 min-h-[56px] sm:min-h-[72px] px-1 py-1 bg-black/35 rounded-xl"></div>
+      <div id="myHandArea" class="flex flex-nowrap justify-center items-end gap-[2px] sm:gap-1.5 min-h-[62px] sm:min-h-[86px] px-1 py-1 bg-black/35 rounded-xl"></div>
 
       <div id="waitInfoBar" class="hidden mt-1 px-2 py-0.5 rounded-lg bg-amber-950/85 border border-amber-400/40 flex flex-wrap items-center gap-1 text-[11px]">
         <span class="font-black text-amber-300">🎯 聽：</span>
@@ -603,7 +608,7 @@ html, body {
     </div>
   </section>
 
-  <!-- 收納式「⚙️ 選單」彈窗（規則、音效、戰績、離開全收在這裡） -->
+  <!-- 收納式「⚙️ 選單」彈窗 -->
   <div id="menuModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border-2 border-amber-400 rounded-2xl max-w-sm w-full p-4 space-y-3 shadow-2xl">
       <div class="flex justify-between items-center border-b border-white/10 pb-2">
@@ -1241,7 +1246,7 @@ function renderState(state) {
     const flowers = (state.flowers && state.flowers[s]) ? state.flowers[s] : [];
     const showOpenTiles = (state.isSpectator || state.phase === 'over') && state.allHandsRevealed && state.allHandsRevealed[s];
     const backs = showOpenTiles
-      ? `<div class="flex flex-wrap justify-center gap-0.5 my-0.5 max-w-[150px] sm:max-w-none">${state.allHandsRevealed[s].map(t => `<span class="opp-meld-tile">${buildTileSVG(t)}</span>`).join('')}</div>`
+      ? `<div class="flex flex-wrap justify-center gap-0.5 my-0.5 max-w-[170px] sm:max-w-none">${state.allHandsRevealed[s].map(t => `<span class="opp-meld-tile">${buildTileSVG(t)}</span>`).join('')}</div>`
       : sideDir
         ? `<div class="flex flex-col items-center my-0.5">${'<span class="side-back"></span>'.repeat(Math.min(13, state.handCounts[s]))}</div>`
         : `<div class="flex justify-center flex-wrap">${'<span class="stand-back"></span>'.repeat(Math.min(13, state.handCounts[s]))}</div>`;
@@ -1261,14 +1266,14 @@ function renderState(state) {
 
     const b = state.bubbles && state.bubbles[s];
     const showBubble = b && Date.now() < bubbleExpireAt[s];
-    const bubblePos = sideDir === 'left' ? 'left: 68px; top: 2px;' : sideDir === 'right' ? 'right: 68px; top: 2px;' : 'top: 32px; left: 50%; transform: translateX(-50%);';
+    const bubblePos = sideDir === 'left' ? 'left: 74px; top: 2px;' : sideDir === 'right' ? 'right: 74px; top: 2px;' : 'top: 34px; left: 50%; transform: translateX(-50%);';
     const bubbleHtml = showBubble ? `<div id="bubble_${s}" class="speech-bubble" style="${bubblePos}">${b.text}</div>` : '';
 
     const avatarHtml = info
       ? `<div class="flex items-center justify-center gap-1 mb-0.5 relative">
           <div class="avatar-badge">${getAvatarSVG(info.avatarId)}</div>
           <div class="text-left leading-tight">
-            <div class="text-[10px] font-black text-amber-200 truncate max-w-[58px] sm:max-w-none">${info.name}</div>
+            <div class="text-[10px] font-black text-amber-200 truncate max-w-[64px] sm:max-w-none">${info.name}</div>
             <div class="text-[9px] text-emerald-200/80 font-mono">${state.scores[s]}</div>
           </div>
           ${bubbleHtml}
@@ -1286,7 +1291,7 @@ function renderState(state) {
   $('myAvatarBox').innerHTML = getAvatarSVG(myInfo ? myInfo.avatarId : selectedAvatarId);
   const myBubble = state.bubbles && state.bubbles[me];
   const showMyBubble = myBubble && Date.now() < bubbleExpireAt[me] && !String(myBubble.text || '').startsWith('補花');
-  $('myBubbleBox').innerHTML = showMyBubble ? `<div id="bubble_${me}" class="speech-bubble" style="bottom: 38px; left: 0;">${myBubble.text}</div>` : '';
+  $('myBubbleBox').innerHTML = showMyBubble ? `<div id="bubble_${me}" class="speech-bubble" style="bottom: 40px; left: 0;">${myBubble.text}</div>` : '';
 
   const myFlowers = (state.flowers && state.flowers[me]) ? state.flowers[me] : [];
   $('myFlowersBadge').innerHTML = myFlowers.map(f => `<span class="opp-meld-tile">${buildTileSVG(f)}</span>`).join('');
