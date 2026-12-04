@@ -262,7 +262,6 @@ html, body {
   transform: rotateX(7deg);
   transform-style: preserve-3d;
   display: grid;
-  /* 左右兩家貼邊，中央牌河區獲得最大寬度 */
   grid-template-columns: 128px 1fr 128px;
   grid-template-rows: 86px 1fr 56px;
   padding: 6px;
@@ -338,7 +337,7 @@ html, body {
   background: linear-gradient(90deg, #f3efe0 0%, #2d7a58 18%, #16422f 100%);
 }
 
-/* 關鍵佈局修正：讓上下牌河橫向寬展（每排 6–8 隻），不再擠成直條窄柱！ */
+/* 中央牌河區：上下牌河橫向寬展（每排 6–8 隻） */
 .center-pit {
   grid-column: 2;
   grid-row: 2;
@@ -365,7 +364,6 @@ html, body {
 .wind-indicator.active { background: #f59e0b; color: #0f172a; box-shadow: 0 0 10px #fbbf24; transform: scale(1.12); }
 .wind-top { top: 4px; } .wind-bottom { bottom: 4px; } .wind-left { left: 5px; } .wind-right { right: 5px; }
 
-/* 四家牌河區：橫跨整欄寬度，每行排滿 6~8 隻 */
 .river-zone {
   display: flex;
   flex-wrap: wrap;
@@ -381,7 +379,7 @@ html, body {
   align-self: end;
   justify-content: center;
   width: 100%;
-  max-width: 265px; /* 8隻 x 31px ≈ 256px，標準8隻一橫排 */
+  max-width: 265px;
   min-height: 44px;
 }
 .rz-bottom {
@@ -390,7 +388,7 @@ html, body {
   align-self: start;
   justify-content: center;
   width: 100%;
-  max-width: 265px; /* 8隻一橫排，緊貼羅盤下方 */
+  max-width: 265px;
   min-height: 44px;
 }
 .rz-left {
@@ -399,7 +397,7 @@ html, body {
   justify-self: end;
   align-content: center;
   width: 100%;
-  max-width: 198px; /* 6隻一排 */
+  max-width: 198px;
   min-height: 82px;
 }
 .rz-right {
@@ -408,11 +406,10 @@ html, body {
   justify-self: start;
   align-content: center;
   width: 100%;
-  max-width: 198px; /* 6隻一排 */
+  max-width: 198px;
   min-height: 82px;
 }
 
-/* 桌面版牌河單張尺寸放大至 28x39px，清晰度大幅提升 */
 .river-tile {
   display: inline-flex;
   width: 28px;
@@ -498,7 +495,6 @@ html, body {
 @media (max-width: 760px) {
   .mahjong-felt {
     transform: none;
-    /* 左右側欄收窄至 62px 緊貼桌邊，把中間 70%+ 寬度全留給牌河 */
     grid-template-columns: 62px 1fr 62px;
     grid-template-rows: 74px 1fr 48px;
     min-height: 365px;
@@ -518,7 +514,6 @@ html, body {
   .center-compass { width: 76px; height: 74px; border-width: 2px; border-radius: 12px; }
   .wind-indicator { font-size: 10px; padding: 0 4px; }
 
-  /* 手機版上下牌河橫跨整個中央寬度（可排 7-8 隻），左右排 3-4 隻 */
   .rz-top, .rz-bottom {
     grid-column: 1 / 4;
     max-width: 215px;
@@ -533,7 +528,6 @@ html, body {
     gap: 2px;
   }
 
-  /* 手機版牌河單張放大至 21x29px（比原本 18x25 大 35% 面積），清晰好認 */
   .river-tile { width: 21px; height: 29px; padding: 2px 1.2px 1.2px; border-radius: 3.5px; }
 
   .tile {
@@ -1227,6 +1221,7 @@ let revealOpen = false;
 let prevRiverLens = [0, 0, 0, 0];
 let prevMeldLens = [0, 0, 0, 0];
 let seenBubbleIds = [0, 0, 0, 0];
+let activeBubbles = [null, null, null, null];
 let activeBubbleTimers = [null, null, null, null];
 let prevWasMyTurn = false;
 
@@ -1373,6 +1368,7 @@ function submitJoin(targetSeat = -1, asSpectator = false) {
   prevRiverLens = [0, 0, 0, 0];
   prevMeldLens = [0, 0, 0, 0];
   seenBubbleIds = [0, 0, 0, 0];
+  activeBubbles = [null, null, null, null];
   requestScreenWakeLock();
   socket.emit('join_room', { roomId, password, isPrivate, playerId, playerName: name, avatarId: selectedAvatarId, targetSeat, asSpectator });
 }
@@ -1523,8 +1519,10 @@ function renderState(state) {
     const b = state.bubbles && state.bubbles[s];
     if (b && b.id !== seenBubbleIds[s]) {
       seenBubbleIds[s] = b.id;
+      activeBubbles[s] = b;
       if (activeBubbleTimers[s]) clearTimeout(activeBubbleTimers[s]);
       activeBubbleTimers[s] = setTimeout(() => {
+        activeBubbles[s] = null;
         const el = document.getElementById(`bubble_${s}`);
         if (el) el.remove();
       }, 2800);
@@ -1637,7 +1635,7 @@ function renderState(state) {
       return `<div class="inline-flex ${sideDir ? 'flex-col' : ''} gap-0.5 bg-black/40 p-0.5 rounded border border-amber-400/30">${tilesHtml}</div>`;
     }).join(' ');
 
-    const b = state.bubbles && state.bubbles[s];
+    const b = activeBubbles[s];
     const bubblePos = sideDir === 'left'
       ? 'left: 64px; top: 4px;'
       : sideDir === 'right'
@@ -1672,7 +1670,7 @@ function renderState(state) {
 
   const myInfo = state.seats[me];
   $('myAvatarBox').innerHTML = getAvatarSVG(myInfo ? myInfo.avatarId : selectedAvatarId);
-  const myBubble = state.bubbles && state.bubbles[me];
+  const myBubble = activeBubbles[me];
   $('myBubbleBox').innerHTML = myBubble
     ? `<div id="bubble_${me}" class="speech-bubble" style="bottom: 44px; left: 0;">${myBubble.text}</div>`
     : '';
