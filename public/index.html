@@ -1258,129 +1258,285 @@ $('btnCopyRoom').onclick = async () => {
 
 $('btnMenuModal').onclick = () => $('menuModal').classList.remove('hidden');
 
-// ==================== 半身坐在麻將桌旁的卡通虛擬人物圖庫 ====================
+// ==================== 水彩手繪繪本風 · 圍桌卡通虛擬人物圖庫 ====================
 const AVATAR_CATALOG = [
   {
     id: 'uncle_three', label: '雀神三叔',
     svg: `<svg viewBox="0 0 140 150">
       <defs>
-        <radialGradient id="bg_u3" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#f59e0b" stop-opacity="0.35"/><stop offset="100%" stop-color="#78350f" stop-opacity="0"/></radialGradient>
+        <radialGradient id="wc_bg_u3" cx="50%" cy="45%" r="52%">
+          <stop offset="0%" stop-color="#fde68a" stop-opacity="0.55"/>
+          <stop offset="70%" stop-color="#f59e0b" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#78350f" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="wc_skin_u3" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#fbd5b5"/>
+          <stop offset="100%" stop-color="#eab08a"/>
+        </linearGradient>
+        <linearGradient id="wc_shirt_u3" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#7c9ec2"/>
+          <stop offset="50%" stop-color="#5d82a8"/>
+          <stop offset="100%" stop-color="#48688a"/>
+        </linearGradient>
       </defs>
-      <circle cx="70" cy="70" r="64" fill="url(#bg_u3)"/>
-      <path d="M22 142 C24 94 116 94 118 142 Z" fill="#1e293b" stroke="#fbbf24" stroke-width="2.5"/>
-      <path d="M52 98 L70 118 L88 98" fill="none" stroke="#fbbf24" stroke-width="3.5" stroke-linejoin="round"/>
-      <line x1="70" y1="118" x2="70" y2="142" stroke="#fbbf24" stroke-width="2.5"/>
-      <ellipse cx="34" cy="134" rx="13" ry="9" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
-      <ellipse cx="106" cy="134" rx="13" ry="9" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
-      <rect x="98" y="118" width="14" height="15" rx="3" fill="#fef3c7" stroke="#b45309" stroke-width="1.8"/>
-      <circle cx="70" cy="60" r="29" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
-      <path d="M41 56 C41 24 99 24 99 56 C89 40 51 40 41 56 Z" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-      <rect x="46" y="54" width="20" height="13" rx="4" fill="#0f172a" stroke="#fbbf24" stroke-width="1.8"/>
-      <rect x="74" y="54" width="20" height="13" rx="4" fill="#0f172a" stroke="#fbbf24" stroke-width="1.8"/>
-      <line x1="66" y1="59" x2="74" y2="59" stroke="#fbbf24" stroke-width="3"/>
-      <path d="M56 76 Q70 69 84 76" fill="none" stroke="#cbd5e1" stroke-width="4.5" stroke-linecap="round"/>
-      <path d="M61 81 Q70 87 79 81" fill="none" stroke="#7c2d12" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="70" cy="74" r="64" fill="url(#wc_bg_u3)"/>
+      <!-- 水彩直紋恤衫身體 -->
+      <path d="M22 142 C25 96 115 96 118 142 Z" fill="url(#wc_shirt_u3)" stroke="#5c4033" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M44 103 L42 142 M57 100 L56 142 M70 102 L70 142 M83 100 L84 142 M96 103 L98 142" stroke="#3b536e" stroke-width="1.4" opacity="0.55"/>
+      <path d="M52 98 L70 115 L88 98" fill="#dbeafe" opacity="0.65" stroke="#5c4033" stroke-width="2" stroke-linejoin="round"/>
+      <!-- 搭在桌邊的雙手 -->
+      <ellipse cx="35" cy="135" rx="13" ry="8.5" fill="url(#wc_skin_u3)" stroke="#5c4033" stroke-width="2"/>
+      <path d="M31 131 L31 138 M36 131 L36 138 M41 132 L41 138" stroke="#5c4033" stroke-width="1.3" stroke-linecap="round"/>
+      <ellipse cx="105" cy="135" rx="13" ry="8.5" fill="url(#wc_skin_u3)" stroke="#5c4033" stroke-width="2"/>
+      <!-- 耳朵與臉部 -->
+      <circle cx="40" cy="66" r="6.5" fill="url(#wc_skin_u3)" stroke="#5c4033" stroke-width="2"/>
+      <circle cx="100" cy="66" r="6.5" fill="url(#wc_skin_u3)" stroke="#5c4033" stroke-width="2"/>
+      <ellipse cx="70" cy="63" rx="30" ry="28" fill="url(#wc_skin_u3)" stroke="#5c4033" stroke-width="2.2"/>
+      <!-- 水彩腮紅 -->
+      <ellipse cx="50" cy="70" rx="6" ry="3.8" fill="#f87171" opacity="0.32"/>
+      <ellipse cx="90" cy="70" rx="6" ry="3.8" fill="#f87171" opacity="0.32"/>
+      <!-- 灰白梳齊短髮與呆毛 -->
+      <path d="M40 58 C39 27 101 27 100 58 C95 43 82 39 70 41 C58 39 45 43 40 58 Z" fill="#6b7280" stroke="#5c4033" stroke-width="2"/>
+      <path d="M45 36 Q39 29 44 26 M49 34 Q46 27 51 26" fill="none" stroke="#5c4033" stroke-width="1.8" stroke-linecap="round"/>
+      <!-- 白眉、豆豆眼與老花眼鏡 -->
+      <path d="M49 52 Q56 49 62 52 M78 52 Q84 49 91 52" fill="none" stroke="#e5e7eb" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="56" cy="60" r="2.6" fill="#3e2723"/>
+      <circle cx="84" cy="60" r="2.6" fill="#3e2723"/>
+      <circle cx="56" cy="62" r="7.5" fill="rgba(255,255,255,0.22)" stroke="#5c4033" stroke-width="1.6"/>
+      <circle cx="84" cy="62" r="7.5" fill="rgba(255,255,255,0.22)" stroke="#5c4033" stroke-width="1.6"/>
+      <path d="M63.5 61 Q70 58 76.5 61" fill="none" stroke="#5c4033" stroke-width="1.6"/>
+      <!-- 鼻子、八字白鬚與冒煙雪茄 -->
+      <path d="M67 66 Q70 70 73 66" fill="none" stroke="#5c4033" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M57 76 Q70 70 83 76" fill="none" stroke="#9ca3af" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M59 75 Q70 71 81 75" fill="none" stroke="#f3f4f6" stroke-width="2" stroke-linecap="round"/>
+      <rect x="75" y="77" width="16" height="5.5" rx="2" transform="rotate(14 75 77)" fill="#78350f" stroke="#5c4033" stroke-width="1.5"/>
+      <circle cx="90" cy="81" r="2.2" fill="#ef4444"/>
+      <path d="M93 77 C98 69 90 61 97 52 C102 45 95 37 100 30" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
     </svg>`
   },
   {
     id: 'sister_13', label: '旺角十三妹',
     svg: `<svg viewBox="0 0 140 150">
       <defs>
-        <radialGradient id="bg_s13" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#ec4899" stop-opacity="0.35"/><stop offset="100%" stop-color="#831843" stop-opacity="0"/></radialGradient>
+        <radialGradient id="wc_bg_s13" cx="50%" cy="45%" r="52%">
+          <stop offset="0%" stop-color="#fbcfe8" stop-opacity="0.55"/>
+          <stop offset="70%" stop-color="#f43f5e" stop-opacity="0.2"/>
+          <stop offset="100%" stop-color="#881337" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="wc_skin_s13" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#ffe0c8"/>
+          <stop offset="100%" stop-color="#f3ba96"/>
+        </linearGradient>
+        <linearGradient id="wc_top_s13" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#e15b64"/>
+          <stop offset="100%" stop-color="#b83b46"/>
+        </linearGradient>
       </defs>
-      <circle cx="70" cy="70" r="64" fill="url(#bg_s13)"/>
-      <path d="M36 58 C30 22 110 22 104 58 L112 126 L28 126 Z" fill="#18181b"/>
-      <path d="M24 142 C28 96 112 96 116 142 Z" fill="#be123c" stroke="#fda4af" stroke-width="2"/>
-      <polygon points="56,98 70,122 84,98" fill="#18181b"/>
-      <ellipse cx="38" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-      <ellipse cx="102" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-      <circle cx="70" cy="61" r="27" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-      <path d="M43 54 Q58 34 70 48 Q84 34 97 54" fill="#18181b"/>
-      <circle cx="59" cy="60" r="3.4" fill="#18181b"/>
-      <circle cx="81" cy="60" r="3.4" fill="#18181b"/>
-      <circle cx="60" cy="59" r="1.1" fill="#fff"/>
-      <circle cx="82" cy="59" r="1.1" fill="#fff"/>
-      <path d="M62 76 Q70 83 78 76" fill="none" stroke="#e11d48" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="41" cy="69" r="4.5" fill="#fbbf24" stroke="#b45309" stroke-width="1"/>
-      <circle cx="99" cy="69" r="4.5" fill="#fbbf24" stroke="#b45309" stroke-width="1"/>
+      <circle cx="70" cy="74" r="64" fill="url(#wc_bg_s13)"/>
+      <!-- 俏麗高丸子頭 -->
+      <circle cx="70" cy="24" r="14" fill="#4b5563" stroke="#5c4033" stroke-width="2.2"/>
+      <path d="M58 29 Q70 34 82 29" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="82" cy="28" r="3.5" fill="#fbbf24" stroke="#5c4033" stroke-width="1.3"/>
+      <!-- 桃紅中式企領上衣 -->
+      <path d="M24 142 C28 97 112 97 116 142 Z" fill="url(#wc_top_s13)" stroke="#5c4033" stroke-width="2.2"/>
+      <path d="M56 97 L70 112 L84 97" fill="none" stroke="#fde68a" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="70" cy="118" r="2" fill="#fde68a"/>
+      <circle cx="70" cy="127" r="2" fill="#fde68a"/>
+      <!-- 雙手 -->
+      <ellipse cx="37" cy="135" rx="12" ry="8" fill="url(#wc_skin_s13)" stroke="#5c4033" stroke-width="2"/>
+      <ellipse cx="103" cy="135" rx="12" ry="8" fill="url(#wc_skin_s13)" stroke="#5c4033" stroke-width="2"/>
+      <!-- 耳朵與金色小圓耳環 -->
+      <circle cx="42" cy="66" r="6" fill="url(#wc_skin_s13)" stroke="#5c4033" stroke-width="2"/>
+      <circle cx="98" cy="66" r="6" fill="url(#wc_skin_s13)" stroke="#5c4033" stroke-width="2"/>
+      <circle cx="41" cy="73" r="3.8" fill="none" stroke="#f59e0b" stroke-width="2"/>
+      <circle cx="99" cy="73" r="3.8" fill="none" stroke="#f59e0b" stroke-width="2"/>
+      <!-- 臉龐 -->
+      <ellipse cx="70" cy="63" rx="28" ry="27" fill="url(#wc_skin_s13)" stroke="#5c4033" stroke-width="2.2"/>
+      <ellipse cx="51" cy="69" rx="6.2" ry="3.8" fill="#fb7185" opacity="0.38"/>
+      <ellipse cx="89" cy="69" rx="6.2" ry="3.8" fill="#fb7185" opacity="0.38"/>
+      <!-- 偏分瀏海 -->
+      <path d="M42 58 C41 29 99 29 98 58 C88 43 76 47 68 42 C57 48 48 45 42 58 Z" fill="#4b5563" stroke="#5c4033" stroke-width="2"/>
+      <!-- 彎月細眉、明亮豆豆眼與爽朗笑容 -->
+      <path d="M51 53 Q57 49 63 53 M77 53 Q83 49 89 53" fill="none" stroke="#3e2723" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="57" cy="61" r="3" fill="#3e2723"/>
+      <circle cx="83" cy="61" r="3" fill="#3e2723"/>
+      <circle cx="58" cy="60" r="1" fill="#ffffff"/>
+      <circle cx="84" cy="60" r="1" fill="#ffffff"/>
+      <path d="M62 74 Q70 84 78 74 Z" fill="#e11d48" stroke="#5c4033" stroke-width="1.8" stroke-linejoin="round"/>
     </svg>`
   },
   {
     id: 'barrister_chan', label: '中環大狀',
     svg: `<svg viewBox="0 0 140 150">
       <defs>
-        <radialGradient id="bg_bc" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35"/><stop offset="100%" stop-color="#1e3a8a" stop-opacity="0"/></radialGradient>
+        <radialGradient id="wc_bg_bc" cx="50%" cy="45%" r="52%">
+          <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.5"/>
+          <stop offset="70%" stop-color="#0284c7" stop-opacity="0.2"/>
+          <stop offset="100%" stop-color="#0c4a6e" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="wc_skin_bc" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#fbd5b5"/>
+          <stop offset="100%" stop-color="#e8ae86"/>
+        </linearGradient>
       </defs>
-      <circle cx="70" cy="70" r="64" fill="url(#bg_bc)"/>
-      <path d="M20 142 C24 94 116 94 120 142 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
-      <polygon points="56,96 84,96 70,126" fill="#f8fafc"/>
-      <polygon points="65,98 75,98 70,132" fill="#dc2626"/>
-      <ellipse cx="35" cy="134" rx="12" ry="8.5" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
-      <ellipse cx="98" cy="74" rx="9" ry="7" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
-      <circle cx="70" cy="60" r="27" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
-      <path d="M43 54 C43 26 97 26 97 54 C84 40 52 38 43 54 Z" fill="#1e293b"/>
-      <rect x="48" y="54" width="18" height="11" rx="2.5" fill="rgba(255,255,255,0.2)" stroke="#1e293b" stroke-width="2.5"/>
-      <rect x="74" y="54" width="18" height="11" rx="2.5" fill="rgba(255,255,255,0.2)" stroke="#1e293b" stroke-width="2.5"/>
-      <line x1="66" y1="59" x2="74" y2="59" stroke="#1e293b" stroke-width="2.5"/>
-      <path d="M62 77 Q71 81 79 75" fill="none" stroke="#7c2d12" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="70" cy="74" r="64" fill="url(#wc_bg_bc)"/>
+      <!-- 斯文西裝與紅領帶 -->
+      <path d="M21 142 C25 96 115 96 119 142 Z" fill="#334155" stroke="#5c4033" stroke-width="2.2"/>
+      <polygon points="55,97 85,97 70,126" fill="#f8fafc" stroke="#5c4033" stroke-width="1.6"/>
+      <polygon points="66,99 74,99 70,132" fill="#dc2626" stroke="#5c4033" stroke-width="1.5"/>
+      <!-- 雙手（一手托下巴思考狀） -->
+      <ellipse cx="36" cy="135" rx="12" ry="8.5" fill="url(#wc_skin_bc)" stroke="#5c4033" stroke-width="2"/>
+      <ellipse cx="96" cy="82" rx="9" ry="7" fill="url(#wc_skin_bc)" stroke="#5c4033" stroke-width="2"/>
+      <!-- 臉部與頭髮 -->
+      <circle cx="41" cy="65" r="6" fill="url(#wc_skin_bc)" stroke="#5c4033" stroke-width="2"/>
+      <circle cx="99" cy="65" r="6" fill="url(#wc_skin_bc)" stroke="#5c4033" stroke-width="2"/>
+      <ellipse cx="70" cy="62" rx="28" ry="27" fill="url(#wc_skin_bc)" stroke="#5c4033" stroke-width="2.2"/>
+      <ellipse cx="51" cy="69" rx="5.5" ry="3.5" fill="#f87171" opacity="0.28"/>
+      <ellipse cx="89" cy="69" rx="5.5" ry="3.5" fill="#f87171" opacity="0.28"/>
+      <!-- 三七分水彩油頭 -->
+      <path d="M42 57 C41 27 99 27 98 57 C86 41 62 38 42 57 Z" fill="#374151" stroke="#5c4033" stroke-width="2"/>
+      <path d="M58 34 L63 43" stroke="#9ca3af" stroke-width="1.8" stroke-linecap="round"/>
+      <!-- 粗眉、豆豆眼與斯文方框眼鏡 -->
+      <path d="M50 51 Q57 48 63 51 M77 51 Q83 48 90 51" fill="none" stroke="#3e2723" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="57" cy="60" r="2.7" fill="#3e2723"/>
+      <circle cx="83" cy="60" r="2.7" fill="#3e2723"/>
+      <rect x="48" y="54" width="18" height="12" rx="3" fill="rgba(255,255,255,0.22)" stroke="#3e2723" stroke-width="2"/>
+      <rect x="74" y="54" width="18" height="12" rx="3" fill="rgba(255,255,255,0.22)" stroke="#3e2723" stroke-width="2"/>
+      <line x1="66" y1="60" x2="74" y2="60" stroke="#3e2723" stroke-width="2"/>
+      <!-- 胸有成竹微笑 -->
+      <path d="M62 76 Q71 81 79 74" fill="none" stroke="#5c4033" stroke-width="2.2" stroke-linecap="round"/>
     </svg>`
   },
   {
     id: 'landlady_lau', label: '九龍包租婆',
     svg: `<svg viewBox="0 0 140 150">
       <defs>
-        <radialGradient id="bg_ll" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#34d399" stop-opacity="0.35"/><stop offset="100%" stop-color="#065f46" stop-opacity="0"/></radialGradient>
+        <radialGradient id="wc_bg_ll" cx="50%" cy="45%" r="52%">
+          <stop offset="0%" stop-color="#fed7aa" stop-opacity="0.55"/>
+          <stop offset="70%" stop-color="#f97316" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#7c2d12" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="wc_skin_ll" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#fde0c8"/>
+          <stop offset="100%" stop-color="#eeb590"/>
+        </linearGradient>
+        <linearGradient id="wc_floral_ll" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ea8c46"/>
+          <stop offset="100%" stop-color="#c96b2b"/>
+        </linearGradient>
       </defs>
-      <circle cx="70" cy="70" r="64" fill="url(#bg_ll)"/>
-      <path d="M22 142 C26 96 114 96 118 142 Z" fill="#047857" stroke="#6ee7b7" stroke-width="2"/>
-      <path d="M54 98 L70 116 L86 98" fill="none" stroke="#a7f3d0" stroke-width="3"/>
-      <ellipse cx="36" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-      <ellipse cx="104" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-      <circle cx="70" cy="62" r="27" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-      <rect x="43" y="26" width="15" height="12" rx="4" fill="#f43f5e" stroke="#881337" stroke-width="1.5"/>
-      <rect x="62" y="23" width="16" height="12" rx="4" fill="#fbbf24" stroke="#92400e" stroke-width="1.5"/>
-      <rect x="82" y="26" width="15" height="12" rx="4" fill="#38bdf8" stroke="#075985" stroke-width="1.5"/>
-      <path d="M52 54 L63 58 M88 54 L77 58" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="59" cy="62" r="3" fill="#1e293b"/>
-      <circle cx="81" cy="62" r="3" fill="#1e293b"/>
-      <ellipse cx="70" cy="77" rx="6.5" ry="4.5" fill="#e11d48"/>
+      <circle cx="70" cy="74" r="64" fill="url(#wc_bg_ll)"/>
+      <!-- 參考圖中橘色碎花家居衫 -->
+      <path d="M21 142 C25 96 115 96 119 142 Z" fill="url(#wc_floral_ll)" stroke="#5c4033" stroke-width="2.2"/>
+      <circle cx="48" cy="116" r="4" fill="#fef3c7" opacity="0.65"/>
+      <circle cx="88" cy="114" r="4.5" fill="#fef3c7" opacity="0.65"/>
+      <circle cx="68" cy="128" r="4" fill="#fef3c7" opacity="0.65"/>
+      <circle cx="96" cy="132" r="3.5" fill="#fef3c7" opacity="0.65"/>
+      <path d="M54 98 Q70 112 86 98" fill="none" stroke="#fef3c7" stroke-width="2.5"/>
+      <!-- 雙手 -->
+      <ellipse cx="36" cy="135" rx="12" ry="8.5" fill="url(#wc_skin_ll)" stroke="#5c4033" stroke-width="2"/>
+      <ellipse cx="104" cy="135" rx="12" ry="8.5" fill="url(#wc_skin_ll)" stroke="#5c4033" stroke-width="2"/>
+      <!-- 蓬鬆灰白大捲髮（呼應參考圖的雲朵捲髮質感） -->
+      <path d="M36 62 C28 45 38 26 56 26 C65 20 77 20 85 26 C103 26 112 45 104 62 Z" fill="#6b7280" stroke="#5c4033" stroke-width="2.2"/>
+      <!-- 經典三色髮捲 -->
+      <rect x="44" y="27" width="14" height="10" rx="3.5" fill="#f43f5e" stroke="#5c4033" stroke-width="1.6"/>
+      <rect x="63" y="24" width="14" height="10" rx="3.5" fill="#fbbf24" stroke="#5c4033" stroke-width="1.6"/>
+      <rect x="82" y="27" width="14" height="10" rx="3.5" fill="#38bdf8" stroke="#5c4033" stroke-width="1.6"/>
+      <!-- 圓潤臉龐與水彩腮紅 -->
+      <ellipse cx="70" cy="64" rx="29" ry="27" fill="url(#wc_skin_ll)" stroke="#5c4033" stroke-width="2.2"/>
+      <ellipse cx="50" cy="70" rx="6.5" ry="4" fill="#fb7185" opacity="0.38"/>
+      <ellipse cx="90" cy="70" rx="6.5" ry="4" fill="#fb7185" opacity="0.38"/>
+      <!-- 威嚴又喜感的眉眼與紅唇 -->
+      <path d="M51 54 L63 57 M89 54 L77 57" stroke="#3e2723" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="58" cy="62" r="2.8" fill="#3e2723"/>
+      <circle cx="82" cy="62" r="2.8" fill="#3e2723"/>
+      <ellipse cx="70" cy="76" rx="6" ry="4.2" fill="#e11d48" stroke="#5c4033" stroke-width="1.6"/>
     </svg>`
   },
   {
     id: 'young_master', label: '尖沙咀少爺',
     svg: `<svg viewBox="0 0 140 150">
       <defs>
-        <radialGradient id="bg_ym" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#a855f7" stop-opacity="0.35"/><stop offset="100%" stop-color="#4c1d95" stop-opacity="0"/></radialGradient>
+        <radialGradient id="wc_bg_ym" cx="50%" cy="45%" r="52%">
+          <stop offset="0%" stop-color="#e9d5ff" stop-opacity="0.55"/>
+          <stop offset="70%" stop-color="#9333ea" stop-opacity="0.2"/>
+          <stop offset="100%" stop-color="#4c1d95" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="wc_skin_ym" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#ffe2ca"/>
+          <stop offset="100%" stop-color="#f2ba96"/>
+        </linearGradient>
       </defs>
-      <circle cx="70" cy="70" r="64" fill="url(#bg_ym)"/>
-      <path d="M22 142 C26 95 114 95 118 142 Z" fill="#f8fafc" stroke="#c084fc" stroke-width="2.2"/>
-      <polygon points="58,102 70,110 58,118" fill="#7e22ce"/>
-      <polygon points="82,102 70,110 82,118" fill="#7e22ce"/>
-      <circle cx="70" cy="110" r="3.5" fill="#fbbf24"/>
-      <ellipse cx="36" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-      <ellipse cx="104" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-      <circle cx="70" cy="60" r="27" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-      <path d="M41 56 C40 24 102 24 99 56 C89 42 63 36 41 56 Z" fill="#581c87"/>
-      <circle cx="59" cy="60" r="3" fill="#1e293b"/>
-      <circle cx="81" cy="60" r="3" fill="#1e293b"/>
-      <path d="M60 75 Q70 84 81 74" fill="none" stroke="#9a3412" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="70" cy="74" r="64" fill="url(#wc_bg_ym)"/>
+      <!-- 貴公子白恤衫配紫色領結 -->
+      <path d="M22 142 C26 96 114 96 118 142 Z" fill="#f8fafc" stroke="#5c4033" stroke-width="2.2"/>
+      <path d="M54 98 L70 112 L86 98" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+      <polygon points="58,103 70,110 58,117" fill="#7e22ce" stroke="#5c4033" stroke-width="1.5"/>
+      <polygon points="82,103 70,110 82,117" fill="#7e22ce" stroke="#5c4033" stroke-width="1.5"/>
+      <circle cx="70" cy="110" r="3.2" fill="#fbbf24" stroke="#5c4033" stroke-width="1.2"/>
+      <!-- 雙手 -->
+      <ellipse cx="36" cy="135" rx="12" ry="8.5" fill="url(#wc_skin_ym)" stroke="#5c4033" stroke-width="2"/>
+      <ellipse cx="104" cy="135" rx="12" ry="8.5" fill="url(#wc_skin_ym)" stroke="#5c4033" stroke-width="2"/>
+      <!-- 臉龐 -->
+      <circle cx="42" cy="65" r="5.8" fill="url(#wc_skin_ym)" stroke="#5c4033" stroke-width="2"/>
+      <circle cx="98" cy="65" r="5.8" fill="url(#wc_skin_ym)" stroke="#5c4033" stroke-width="2"/>
+      <ellipse cx="70" cy="62" rx="27" ry="27" fill="url(#wc_skin_ym)" stroke="#5c4033" stroke-width="2.2"/>
+      <ellipse cx="51" cy="68" rx="5.5" ry="3.5" fill="#fb7185" opacity="0.32"/>
+      <ellipse cx="89" cy="68" rx="5.5" ry="3.5" fill="#fb7185" opacity="0.32"/>
+      <!-- 蓬鬆韓系微捲瀏海 -->
+      <path d="M41 58 C38 26 102 26 99 58 C90 42 78 46 70 40 C61 47 49 41 41 58 Z" fill="#581c87" stroke="#5c4033" stroke-width="2"/>
+      <!-- 劍眉、豆豆眼與陽光笑容 -->
+      <path d="M51 52 L62 50 M89 52 L78 50" stroke="#3e2723" stroke-width="2.3" stroke-linecap="round"/>
+      <circle cx="57" cy="60" r="2.8" fill="#3e2723"/>
+      <circle cx="83" cy="60" r="2.8" fill="#3e2723"/>
+      <path d="M61 74 Q70 83 80 73" fill="none" stroke="#5c4033" stroke-width="2.2" stroke-linecap="round"/>
     </svg>`
   },
   {
     id: 'uncle_po', label: '深水埗阿伯',
     svg: `<svg viewBox="0 0 140 150">
       <defs>
-        <radialGradient id="bg_up" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#fb923c" stop-opacity="0.35"/><stop offset="100%" stop-color="#9a3412" stop-opacity="0"/></radialGradient>
+        <radialGradient id="wc_bg_up" cx="50%" cy="45%" r="52%">
+          <stop offset="0%" stop-color="#fde68a" stop-opacity="0.5"/>
+          <stop offset="70%" stop-color="#a8a29e" stop-opacity="0.25"/>
+          <stop offset="100%" stop-color="#44403c" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="wc_skin_up" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#fbd5b5"/>
+          <stop offset="100%" stop-color="#e8ad86"/>
+        </linearGradient>
+        <linearGradient id="wc_plaid_up" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#8d6e63"/>
+          <stop offset="100%" stop-color="#6d4c41"/>
+        </linearGradient>
       </defs>
-      <circle cx="70" cy="70" r="64" fill="url(#bg_up)"/>
-      <path d="M24 142 C28 96 112 96 116 142 Z" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
-      <path d="M44 98 L44 142 L96 142 L96 98 Q70 116 44 98 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
-      <ellipse cx="36" cy="134" rx="12" ry="8.5" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
-      <ellipse cx="104" cy="134" rx="12" ry="8.5" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
-      <circle cx="70" cy="61" r="27" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
-      <path d="M44 48 Q70 32 96 48" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round"/>
-      <path d="M53 60 Q59 55 65 60 M75 60 Q81 55 87 60" fill="none" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round"/>
-      <path d="M60 76 Q70 85 80 76" fill="none" stroke="#7c2d12" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="70" cy="74" r="64" fill="url(#wc_bg_up)"/>
+      <!-- 參考圖右後方阿伯同款啡色格仔恤衫 -->
+      <path d="M21 142 C25 96 115 96 119 142 Z" fill="url(#wc_plaid_up)" stroke="#5c4033" stroke-width="2.2"/>
+      <path d="M42 104 L42 142 M56 100 L56 142 M70 102 L70 142 M84 100 L84 142 M98 104 L98 142" stroke="#4e342e" stroke-width="1.5" opacity="0.55"/>
+      <path d="M28 114 L112 114 M24 128 L116 128" stroke="#4e342e" stroke-width="1.5" opacity="0.55"/>
+      <!-- 恤衫口袋 -->
+      <rect x="82" y="116" width="15" height="16" rx="2" fill="#795548" stroke="#5c4033" stroke-width="1.5"/>
+      <!-- 雙手 -->
+      <ellipse cx="36" cy="135" rx="12" ry="8.5" fill="url(#wc_skin_up)" stroke="#5c4033" stroke-width="2"/>
+      <ellipse cx="104" cy="135" rx="12" ry="8.5" fill="url(#wc_skin_up)" stroke="#5c4033" stroke-width="2"/>
+      <!-- 耳朵與臉龐 -->
+      <circle cx="40" cy="65" r="6.5" fill="url(#wc_skin_up)" stroke="#5c4033" stroke-width="2"/>
+      <circle cx="100" cy="65" r="6.5" fill="url(#wc_skin_up)" stroke="#5c4033" stroke-width="2"/>
+      <ellipse cx="70" cy="62" rx="29" ry="27" fill="url(#wc_skin_up)" stroke="#5c4033" stroke-width="2.2"/>
+      <ellipse cx="50" cy="69" rx="6" ry="3.8" fill="#f87171" opacity="0.32"/>
+      <ellipse cx="90" cy="69" rx="6" ry="3.8" fill="#f87171" opacity="0.32"/>
+      <!-- 灰白水彩中分短髮 -->
+      <path d="M41 56 C40 26 100 26 99 56 C91 41 78 44 70 36 C62 44 49 41 41 56 Z" fill="#6b7280" stroke="#5c4033" stroke-width="2"/>
+      <!-- 慈祥粗白眉、豆豆眼與眼角笑紋 -->
+      <path d="M49 51 Q56 48 62 51 M78 51 Q84 48 91 51" fill="none" stroke="#e5e7eb" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="57" cy="60" r="2.7" fill="#3e2723"/>
+      <circle cx="83" cy="60" r="2.7" fill="#3e2723"/>
+      <path d="M47 59 L50 60 M47 63 L50 62 M93 59 L90 60 M93 63 L90 62" stroke="#5c4033" stroke-width="1.3" stroke-linecap="round"/>
+      <!-- 參考圖同款八字白鬚＋山羊白鬚 -->
+      <path d="M58 72 Q70 67 82 72" fill="none" stroke="#d1d5db" stroke-width="4" stroke-linecap="round"/>
+      <path d="M64 76 Q70 80 76 76" fill="none" stroke="#5c4033" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M61 81 Q70 96 79 81 Q70 84 61 81 Z" fill="#d1d5db" stroke="#5c4033" stroke-width="1.8" stroke-linejoin="round"/>
     </svg>`
   }
 ];
