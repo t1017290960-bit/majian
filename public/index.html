@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="/socket.io/socket.io.js"></script>
-<title>香港麻將 · 視訊語音正宗雀館</title>
+<title>香港麻將 · 卡通雀神視訊雀館</title>
 <style>
 :root { color-scheme: dark; }
 * {
@@ -31,7 +31,7 @@ html, body {
 .app-shell {
   min-height: 100dvh;
   padding: max(4px, env(safe-area-inset-top)) 6px max(6px, env(safe-area-inset-bottom));
-  max-width: 1120px;
+  max-width: 1160px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -185,30 +185,80 @@ html, body {
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.75), 0 10px 25px rgba(0, 0, 0, 0.85);
 }
 
-/* ==================== 3. 虛擬人物頭像、即時視訊小窗、語音聲波光圈 ==================== */
-.avatar-badge {
+/* ==================== 3. 坐在牌桌旁的卡通虛擬人物 + 視訊融合 ==================== */
+.seated-char-wrap {
   position: relative;
-  width: 42px;
-  height: 42px;
-  border-radius: 999px;
-  overflow: hidden;
-  border: 2px solid #fbbf24;
-  background: #0f172a;
-  box-shadow: 0 4px 10px rgba(0,0,0,0.65);
-  flex-shrink: 0;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: auto;
   cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-radius 0.2s ease;
+  transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2), filter 0.25s ease;
+  z-index: 8;
 }
-.avatar-badge.has-video {
-  width: 54px;
-  height: 54px;
-  border-radius: 14px;
-  border-color: #38bdf8;
+.seated-char-body {
+  width: 82px;
+  height: 86px;
+  filter: drop-shadow(0 6px 10px rgba(0,0,0,0.75));
+  animation: charBreathe 3.2s ease-in-out infinite;
+  transform-origin: bottom center;
 }
-.avatar-badge.video-zoomed {
+@keyframes charBreathe {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-2.5px) scaleY(1.025); }
+}
+
+/* 輪到該玩家出牌時的高亮光環 */
+.seated-char-wrap.is-turn .seated-char-body {
+  filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.95)) drop-shadow(0 6px 10px rgba(0,0,0,0.8));
+}
+/* 說話時的綠色聲波光圈 */
+.seated-char-wrap.speaking .seated-char-body {
+  filter: drop-shadow(0 0 14px rgba(74, 222, 128, 0.98)) drop-shadow(0 0 4px #22c55e);
+}
+/* 出牌/鳴牌時的動作彈跳 */
+.seated-char-wrap.char-action-pop {
+  animation: charActionJump 0.45s cubic-bezier(0.18, 0.89, 0.32, 1.35);
+}
+@keyframes charActionJump {
+  0% { transform: scale(1) translateY(0); }
+  40% { transform: scale(1.16) translateY(-8px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+/* 人物座次名牌（貼在角色胸前桌沿） */
+.char-nameplate {
+  margin-top: -12px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.94), rgba(2, 6, 23, 0.98));
+  border: 1.5px solid #f59e0b;
+  border-radius: 10px;
+  padding: 2px 8px;
+  text-align: center;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.8);
+  z-index: 10;
+  min-width: 74px;
+}
+
+/* 開啟鏡頭時的肩旁視訊畫中畫小窗 */
+.char-video-pip {
+  position: absolute;
+  top: -2px;
+  right: -14px;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid #38bdf8;
+  background: #0f172a;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.85);
+  z-index: 15;
+}
+.char-video-pip.video-zoomed {
   position: fixed !important;
   left: 50% !important;
   top: 42% !important;
+  right: auto !important;
   transform: translate(-50%, -50%) !important;
   width: 240px !important;
   height: 240px !important;
@@ -217,29 +267,39 @@ html, body {
   z-index: 95 !important;
   box-shadow: 0 20px 60px rgba(0,0,0,0.92) !important;
 }
-.avatar-badge.speaking {
-  border-color: #4ade80 !important;
-  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.45), 0 0 16px #22c55e !important;
-}
-.avatar-badge svg, .avatar-badge video {
+.char-video-pip video {
   width: 100%;
   height: 100%;
-  display: block;
   object-fit: cover;
+  display: block;
 }
-.avatar-badge video.self-mirror {
+.char-video-pip video.self-mirror {
   transform: scaleX(-1);
 }
+
+/* 玩家自家坐在左下角牌桌旁 */
+.self-seated-corner {
+  position: absolute;
+  left: 10px;
+  bottom: 2px;
+  z-index: 22;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: auto;
+}
+
 .mic-status-pill {
   position: absolute;
-  bottom: -1px;
-  right: -1px;
-  font-size: 9px;
+  top: 4px;
+  left: -4px;
+  font-size: 10px;
   line-height: 1;
-  background: rgba(15, 23, 42, 0.9);
+  background: rgba(15, 23, 42, 0.92);
   border-radius: 99px;
-  padding: 2px;
-  border: 1px solid rgba(255,255,255,0.2);
+  padding: 2px 4px;
+  border: 1px solid #4ade80;
+  z-index: 14;
 }
 
 .speech-bubble {
@@ -249,7 +309,7 @@ html, body {
   color: #1e293b;
   font-size: 11px;
   font-weight: 900;
-  padding: 3px 9px;
+  padding: 4px 10px;
   border-radius: 12px;
   border: 2px solid #f59e0b;
   box-shadow: 0 6px 14px rgba(0,0,0,0.6);
@@ -281,7 +341,7 @@ html, body {
   to { transform: translateX(-1150px); }
 }
 
-/* ==================== 4. 高利用率中央真人打牌 3D 牌桌 ==================== */
+/* ==================== 4. 3D 牌桌與四方座位佈局 ==================== */
 .table-stage {
   perspective: 1250px;
   padding: 0;
@@ -292,35 +352,35 @@ html, body {
 .mahjong-felt {
   position: relative;
   width: 100%;
-  max-width: 1080px;
-  min-height: 465px;
+  max-width: 1120px;
+  min-height: 495px;
   margin: 0 auto;
-  border-radius: 24px;
+  border-radius: 26px;
   border: 8px solid #5e371d;
   background:
     radial-gradient(ellipse at 50% 50%, rgba(42, 148, 108, 0.38) 0%, rgba(10, 62, 46, 0.88) 78%),
     repeating-linear-gradient(45deg, #136146 0px, #136146 2px, #11583f 2px, #11583f 4px);
   box-shadow: inset 0 0 0 3px #c58c53, inset 0 0 55px #031f17cc, 0 16px 36px #000000aa;
-  transform: rotateX(7deg);
+  transform: rotateX(6deg);
   transform-style: preserve-3d;
   display: grid;
-  grid-template-columns: 128px 1fr 128px;
-  grid-template-rows: 86px 1fr 56px;
+  grid-template-columns: 158px 1fr 158px;
+  grid-template-rows: 116px 1fr 64px;
   padding: 6px;
-  overflow: hidden;
+  overflow: visible;
   transition: transform 0.08s ease;
 }
 .mahjong-felt.table-shake { animation: tableImpact 0.22s ease-out; }
 @keyframes tableImpact {
-  0% { transform: rotateX(7deg) translateY(0); }
-  35% { transform: rotateX(7deg) translateY(4px) scale(0.996); }
-  100% { transform: rotateX(7deg) translateY(0); }
+  0% { transform: rotateX(6deg) translateY(0); }
+  35% { transform: rotateX(6deg) translateY(4px) scale(0.996); }
+  100% { transform: rotateX(6deg) translateY(0); }
 }
 
 .opp-rack { display: flex; align-items: center; justify-content: center; position: relative; }
-.opp-top { grid-column: 1 / 4; grid-row: 1; flex-direction: column; justify-content: flex-start; padding-top: 2px; }
-.opp-left { grid-column: 1; grid-row: 2; flex-direction: column; justify-content: center; align-items: flex-start; padding-left: 4px; }
-.opp-right { grid-column: 3; grid-row: 2; flex-direction: column; justify-content: center; align-items: flex-end; padding-right: 4px; }
+.opp-top { grid-column: 1 / 4; grid-row: 1; flex-direction: column; justify-content: flex-start; margin-top: -14px; }
+.opp-left { grid-column: 1; grid-row: 2; flex-direction: row; justify-content: flex-start; align-items: center; padding-left: 2px; gap: 4px; }
+.opp-right { grid-column: 3; grid-row: 2; flex-direction: row-reverse; justify-content: flex-start; align-items: center; padding-right: 2px; gap: 4px; }
 
 .stand-back {
   display: inline-block; width: 22px; height: 30px; margin: 0 1px; border-radius: 4px;
@@ -384,8 +444,8 @@ html, body {
   grid-row: 2;
   position: relative;
   display: grid;
-  grid-template-columns: minmax(145px, 1fr) 126px minmax(145px, 1fr);
-  grid-template-rows: minmax(78px, auto) 106px minmax(78px, auto);
+  grid-template-columns: minmax(140px, 1fr) 124px minmax(140px, 1fr);
+  grid-template-rows: minmax(76px, auto) 104px minmax(76px, auto);
   gap: 6px;
   align-items: center;
   justify-items: center;
@@ -394,7 +454,7 @@ html, body {
 
 .center-compass {
   grid-column: 2; grid-row: 2;
-  width: 124px; height: 104px;
+  width: 122px; height: 102px;
   background: radial-gradient(circle, #0d2e26, #061a15);
   border: 3px solid #c58c53; border-radius: 16px;
   box-shadow: 0 6px 18px #000000bb, inset 0 0 14px #000;
@@ -438,7 +498,7 @@ html, body {
   justify-self: end;
   align-content: center;
   width: 100%;
-  max-width: 198px;
+  max-width: 196px;
   min-height: 82px;
 }
 .rz-right {
@@ -447,7 +507,7 @@ html, body {
   justify-self: start;
   align-content: center;
   width: 100%;
-  max-width: 198px;
+  max-width: 196px;
   min-height: 82px;
 }
 
@@ -536,40 +596,46 @@ html, body {
 @media (max-width: 760px) {
   .mahjong-felt {
     transform: none;
-    grid-template-columns: 64px 1fr 64px;
-    grid-template-rows: 78px 1fr 48px;
-    min-height: 365px;
+    grid-template-columns: 82px 1fr 82px;
+    grid-template-rows: 94px 1fr 56px;
+    min-height: 390px;
     border-width: 5px;
     border-radius: 18px;
     padding: 3px;
   }
-  .opp-left { padding-left: 1px; }
-  .opp-right { padding-right: 1px; }
+  .opp-top { margin-top: -10px; }
+  .opp-left { flex-direction: column; padding-left: 1px; gap: 1px; }
+  .opp-right { flex-direction: column; padding-right: 1px; gap: 1px; }
+
+  .seated-char-body { width: 54px; height: 56px; }
+  .char-nameplate { margin-top: -8px; padding: 1px 5px; min-width: 56px; border-radius: 7px; }
+  .char-video-pip { width: 38px; height: 38px; right: -8px; border-radius: 9px; }
+  .self-seated-corner { left: 4px; bottom: 2px; }
 
   .center-pit {
-    grid-template-columns: 1fr 78px 1fr;
-    grid-template-rows: minmax(64px, auto) 76px minmax(64px, auto);
+    grid-template-columns: 1fr 76px 1fr;
+    grid-template-rows: minmax(62px, auto) 74px minmax(62px, auto);
     gap: 3px;
     padding: 1px;
   }
-  .center-compass { width: 76px; height: 74px; border-width: 2px; border-radius: 12px; }
+  .center-compass { width: 74px; height: 72px; border-width: 2px; border-radius: 12px; }
   .wind-indicator { font-size: 10px; padding: 0 4px; }
 
   .rz-top, .rz-bottom {
     grid-column: 1 / 4;
-    max-width: 215px;
-    min-height: 36px;
+    max-width: 205px;
+    min-height: 34px;
     padding: 2.5px;
     gap: 2px;
   }
   .rz-left, .rz-right {
-    max-width: 96px;
-    min-height: 64px;
+    max-width: 92px;
+    min-height: 60px;
     padding: 2.5px;
     gap: 2px;
   }
 
-  .river-tile { width: 21px; height: 29px; padding: 2px 1.2px 1.2px; border-radius: 3.5px; }
+  .river-tile { width: 20px; height: 28px; padding: 2px 1.2px 1.2px; border-radius: 3.5px; }
 
   .tile {
     width: calc((100vw - 40px) / 14.2);
@@ -583,20 +649,19 @@ html, body {
   .tile.drawn-gap { margin-left: 5px; }
   .tile.selected { transform: translateY(-12px) scale(1.06); }
 
-  .stand-back { width: 15px; height: 21px; }
-  .side-back { width: 16px; height: 8px; }
-  .opp-meld-tile { width: 19px; height: 26px; padding: 2px 1px 1px; }
-  .side-meld-tile { width: 24px; height: 17px; }
-  .side-meld-tile.rot-left svg, .side-meld-tile.rot-right svg { width: 15px; height: 21px; }
+  .stand-back { width: 14px; height: 20px; }
+  .side-back { width: 15px; height: 7px; }
+  .opp-meld-tile { width: 18px; height: 25px; padding: 2px 1px 1px; }
+  .side-meld-tile { width: 23px; height: 16px; }
+  .side-meld-tile.rot-left svg, .side-meld-tile.rot-right svg { width: 14px; height: 20px; }
 
-  .avatar-badge { width: 30px; height: 30px; }
-  .avatar-badge.has-video { width: 42px; height: 42px; border-radius: 11px; }
   .sticky-hand-dock { padding: 6px 8px; border-radius: 14px; }
   .call-banner { font-size: 36px; padding: 4px 18px; }
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
-  .mahjong-felt { min-height: 230px; grid-template-rows: 58px 1fr 40px; }
+  .mahjong-felt { min-height: 240px; grid-template-rows: 66px 1fr 44px; }
+  .seated-char-body { width: 46px; height: 48px; }
   .tile { width: 38px; height: 52px; }
   .sticky-hand-dock { padding: 4px 10px; }
   #logBox { display: none; }
@@ -606,7 +671,7 @@ html, body {
 <body>
 <div class="app-shell">
 
-  <!-- 隱藏的遠端音訊與視訊媒體元素池（防止頻繁重繪造成視訊斷線） -->
+  <!-- 隱藏的遠端音訊與視訊媒體元素池 -->
   <div id="rtcMediaPool" class="hidden"></div>
 
   <!-- 手機觸控滑動放大預覽浮標 -->
@@ -619,7 +684,7 @@ html, body {
   <!-- 1. 房間大廳 -->
   <section id="lobbyBox" class="bg-black/45 backdrop-blur p-4 sm:p-6 rounded-2xl border border-white/15 max-w-lg w-full mx-auto my-auto shadow-2xl">
     <h1 class="text-2xl font-black text-amber-300 text-center">🀄 正宗香港麻將館（144張）</h1>
-    <p class="text-xs text-center text-emerald-100/70 mt-1 mb-3">支援即時視訊語音 · 單手滑牌 · 粵語播報 · 智能託管</p>
+    <p class="text-xs text-center text-emerald-100/70 mt-1 mb-3">卡通雀神圍桌對戰 · 即時視訊語音 · 粵語播報</p>
 
     <div id="joinFormBox" class="space-y-3">
       <div>
@@ -628,7 +693,7 @@ html, body {
       </div>
 
       <div>
-        <label class="text-xs text-white/75">選擇你的雀館虛擬人物頭像</label>
+        <label class="text-xs text-white/75">選擇入座牌桌的卡通虛擬人物</label>
         <div id="avatarPicker" class="grid grid-cols-3 gap-2 mt-1.5"></div>
       </div>
 
@@ -692,7 +757,6 @@ html, body {
       </div>
 
       <div class="flex flex-wrap items-center gap-1">
-        <!-- 即時語音與視訊開關 -->
         <button id="btnToggleMic" type="button" class="px-2 py-1 rounded-lg bg-white/15 border border-white/20 text-white text-[11px] font-black transition" title="開啟/關閉即時語音麥克風">🎤 關麥</button>
         <button id="btnToggleCam" type="button" class="px-2 py-1 rounded-lg bg-white/15 border border-white/20 text-white text-[11px] font-black transition" title="開啟/關閉即時視訊鏡頭">📹 關鏡</button>
 
@@ -722,7 +786,7 @@ html, body {
 
     <div id="dangerAlertBar" class="hidden space-y-1"></div>
 
-    <!-- 中央 3D 牌桌 -->
+    <!-- 中央 3D 牌桌（卡通人物圍坐四方） -->
     <div class="table-stage">
       <div id="mahjongFelt" class="mahjong-felt">
         <div id="seatTop" class="opp-rack opp-top"></div>
@@ -747,7 +811,10 @@ html, body {
           <div id="riverBottom" class="river-zone rz-bottom"></div>
         </div>
 
-        <div id="seatBottomMelds" style="grid-column:1 / 4;grid-row:3;" class="flex flex-wrap items-center justify-center gap-1.5"></div>
+        <!-- 自己坐在牌桌左下角的卡通角色 -->
+        <div id="selfCornerSeat" class="self-seated-corner"></div>
+
+        <div id="seatBottomMelds" style="grid-column:1 / 4;grid-row:3;" class="flex flex-wrap items-center justify-center gap-1.5 pl-16 sm:pl-24"></div>
         <div id="fxLayer" class="fx-layer"></div>
       </div>
     </div>
@@ -787,17 +854,11 @@ html, body {
     <!-- 底部固定第一人稱自家手牌操作台 -->
     <div id="playerHandDock" class="sticky-hand-dock">
       <div class="flex flex-wrap justify-between items-center gap-1.5 mb-1.5">
-        <div class="flex items-center gap-1.5 relative">
-          <div id="myAvatarBox" class="avatar-badge" onclick="toggleVideoZoom(playerId)"></div>
-          <div id="myBubbleBox"></div>
-          <div>
-            <div class="flex flex-wrap items-center gap-1">
-              <span id="mySeatTitle" class="font-black text-amber-300 text-xs sm:text-sm">我的手牌</span>
-              <span id="myScoreBadge" class="text-[11px] px-1.5 py-0.5 rounded bg-white/10 text-emerald-200 font-mono">25,000</span>
-              <span id="myPotBadge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 font-bold"></span>
-              <div id="myFlowersBadge" class="inline-flex items-center gap-0.5"></div>
-            </div>
-          </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span id="mySeatTitle" class="font-black text-amber-300 text-xs sm:text-sm">我的手牌</span>
+          <span id="myScoreBadge" class="text-[11px] px-1.5 py-0.5 rounded bg-white/10 text-emerald-200 font-mono">25,000</span>
+          <span id="myPotBadge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 font-bold"></span>
+          <div id="myFlowersBadge" class="inline-flex items-center gap-0.5"></div>
         </div>
 
         <div class="flex flex-wrap items-center gap-1">
@@ -918,30 +979,146 @@ $('btnCopyRoom').onclick = async () => {
   }
 };
 
+// ==================== 半身坐在麻將桌旁的卡通虛擬人物圖庫 ====================
 const AVATAR_CATALOG = [
   {
     id: 'uncle_three', label: '雀神三叔',
-    svg: `<svg viewBox="0 0 100 100"><defs><radialGradient id="g1" cx="50%" cy="35%" r="65%"><stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#78350f"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#g1)"/><path d="M22 95 C24 72 76 72 78 95 Z" fill="#1e293b"/><path d="M38 74 L50 86 L62 74" fill="none" stroke="#fbbf24" stroke-width="3"/><circle cx="50" cy="46" r="21" fill="#fed7aa"/><path d="M29 44 C29 22 71 22 71 44 C64 33 36 33 29 44 Z" fill="#e2e8f0"/><rect x="33" y="42" width="14" height="9" rx="3" fill="#0f172a"/><rect x="53" y="42" width="14" height="9" rx="3" fill="#0f172a"/><line x1="47" y1="45" x2="53" y2="45" stroke="#fbbf24" stroke-width="2.5"/><path d="M41 58 Q50 53 59 58" fill="none" stroke="#94a3b8" stroke-width="3.5" stroke-linecap="round"/><path d="M44 62 Q50 66 56 62" fill="none" stroke="#7c2d12" stroke-width="2" stroke-linecap="round"/></svg>`
+    svg: `<svg viewBox="0 0 140 150">
+      <defs>
+        <radialGradient id="bg_u3" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#f59e0b" stop-opacity="0.35"/><stop offset="100%" stop-color="#78350f" stop-opacity="0"/></radialGradient>
+      </defs>
+      <circle cx="70" cy="70" r="64" fill="url(#bg_u3)"/>
+      <!-- 坐在桌前的唐裝上半身與雙手 -->
+      <path d="M22 142 C24 94 116 94 118 142 Z" fill="#1e293b" stroke="#fbbf24" stroke-width="2.5"/>
+      <path d="M52 98 L70 118 L88 98" fill="none" stroke="#fbbf24" stroke-width="3.5" stroke-linejoin="round"/>
+      <line x1="70" y1="118" x2="70" y2="142" stroke="#fbbf24" stroke-width="2.5"/>
+      <!-- 靠在麻將桌邊的雙手與普洱茶杯 -->
+      <ellipse cx="34" cy="134" rx="13" ry="9" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
+      <ellipse cx="106" cy="134" rx="13" ry="9" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
+      <rect x="98" y="118" width="14" height="15" rx="3" fill="#fef3c7" stroke="#b45309" stroke-width="1.8"/>
+      <!-- 頭部與招牌墨鏡白髮 -->
+      <circle cx="70" cy="60" r="29" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
+      <path d="M41 56 C41 24 99 24 99 56 C89 40 51 40 41 56 Z" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+      <rect x="46" y="54" width="20" height="13" rx="4" fill="#0f172a" stroke="#fbbf24" stroke-width="1.8"/>
+      <rect x="74" y="54" width="20" height="13" rx="4" fill="#0f172a" stroke="#fbbf24" stroke-width="1.8"/>
+      <line x1="66" y1="59" x2="74" y2="59" stroke="#fbbf24" stroke-width="3"/>
+      <path d="M56 76 Q70 69 84 76" fill="none" stroke="#cbd5e1" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M61 81 Q70 87 79 81" fill="none" stroke="#7c2d12" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>`
   },
   {
     id: 'sister_13', label: '旺角十三妹',
-    svg: `<svg viewBox="0 0 100 100"><defs><radialGradient id="g2" cx="50%" cy="35%" r="65%"><stop offset="0%" stop-color="#ec4899"/><stop offset="100%" stop-color="#831843"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#g2)"/><path d="M24 45 C20 20 80 20 76 45 L80 86 L20 86 Z" fill="#18181b"/><path d="M22 95 C25 74 75 74 78 95 Z" fill="#be123c"/><circle cx="50" cy="47" r="20" fill="#ffedd5"/><path d="M30 42 Q42 28 50 38 Q60 28 70 42" fill="#18181b"/><circle cx="42" cy="46" r="2.6" fill="#18181b"/><circle cx="58" cy="46" r="2.6" fill="#18181b"/><path d="M44 58 Q50 63 56 58" fill="none" stroke="#e11d48" stroke-width="2.5" stroke-linecap="round"/><circle cx="29" cy="53" r="3" fill="#fbbf24"/><circle cx="71" cy="53" r="3" fill="#fbbf24"/></svg>`
+    svg: `<svg viewBox="0 0 140 150">
+      <defs>
+        <radialGradient id="bg_s13" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#ec4899" stop-opacity="0.35"/><stop offset="100%" stop-color="#831843" stop-opacity="0"/></radialGradient>
+      </defs>
+      <circle cx="70" cy="70" r="64" fill="url(#bg_s13)"/>
+      <!-- 長髮背影 -->
+      <path d="M36 58 C30 22 110 22 104 58 L112 126 L28 126 Z" fill="#18181b"/>
+      <!-- 潮流紅色皮衣外套 -->
+      <path d="M24 142 C28 96 112 96 116 142 Z" fill="#be123c" stroke="#fda4af" stroke-width="2"/>
+      <polygon points="56,98 70,122 84,98" fill="#18181b"/>
+      <!-- 雙手抱胸/靠桌 -->
+      <ellipse cx="38" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+      <ellipse cx="102" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+      <!-- 臉部 -->
+      <circle cx="70" cy="61" r="27" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+      <path d="M43 54 Q58 34 70 48 Q84 34 97 54" fill="#18181b"/>
+      <circle cx="59" cy="60" r="3.4" fill="#18181b"/>
+      <circle cx="81" cy="60" r="3.4" fill="#18181b"/>
+      <circle cx="60" cy="59" r="1.1" fill="#fff"/>
+      <circle cx="82" cy="59" r="1.1" fill="#fff"/>
+      <path d="M62 76 Q70 83 78 76" fill="none" stroke="#e11d48" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="41" cy="69" r="4.5" fill="#fbbf24" stroke="#b45309" stroke-width="1"/>
+      <circle cx="99" cy="69" r="4.5" fill="#fbbf24" stroke="#b45309" stroke-width="1"/>
+    </svg>`
   },
   {
     id: 'barrister_chan', label: '中環大狀',
-    svg: `<svg viewBox="0 0 100 100"><defs><radialGradient id="g3" cx="50%" cy="35%" r="65%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#1e3a8a"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#g3)"/><path d="M20 95 C24 72 76 72 80 95 Z" fill="#0f172a"/><polygon points="44,74 56,74 50,92" fill="#dc2626"/><circle cx="50" cy="46" r="20" fill="#fed7aa"/><path d="M30 42 C30 22 70 22 70 42 C60 32 36 30 30 42 Z" fill="#1e293b"/><rect x="34" y="42" width="13" height="8" rx="2" fill="none" stroke="#1e293b" stroke-width="2.2"/><rect x="53" y="42" width="13" height="8" rx="2" fill="none" stroke="#1e293b" stroke-width="2.2"/><line x1="47" y1="45" x2="53" y2="45" stroke="#1e293b" stroke-width="2"/><path d="M44 59 Q51 62 57 57" fill="none" stroke="#7c2d12" stroke-width="2.2" stroke-linecap="round"/></svg>`
+    svg: `<svg viewBox="0 0 140 150">
+      <defs>
+        <radialGradient id="bg_bc" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35"/><stop offset="100%" stop-color="#1e3a8a" stop-opacity="0"/></radialGradient>
+      </defs>
+      <circle cx="70" cy="70" r="64" fill="url(#bg_bc)"/>
+      <!-- 西裝與紅領帶 -->
+      <path d="M20 142 C24 94 116 94 120 142 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+      <polygon points="56,96 84,96 70,126" fill="#f8fafc"/>
+      <polygon points="65,98 75,98 70,132" fill="#dc2626"/>
+      <!-- 推眼鏡的手 -->
+      <ellipse cx="35" cy="134" rx="12" ry="8.5" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
+      <ellipse cx="98" cy="74" rx="9" ry="7" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
+      <!-- 頭部 -->
+      <circle cx="70" cy="60" r="27" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
+      <path d="M43 54 C43 26 97 26 97 54 C84 40 52 38 43 54 Z" fill="#1e293b"/>
+      <rect x="48" y="54" width="18" height="11" rx="2.5" fill="rgba(255,255,255,0.2)" stroke="#1e293b" stroke-width="2.5"/>
+      <rect x="74" y="54" width="18" height="11" rx="2.5" fill="rgba(255,255,255,0.2)" stroke="#1e293b" stroke-width="2.5"/>
+      <line x1="66" y1="59" x2="74" y2="59" stroke="#1e293b" stroke-width="2.5"/>
+      <path d="M62 77 Q71 81 79 75" fill="none" stroke="#7c2d12" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>`
   },
   {
     id: 'landlady_lau', label: '九龍包租婆',
-    svg: `<svg viewBox="0 0 100 100"><defs><radialGradient id="g4" cx="50%" cy="35%" r="65%"><stop offset="0%" stop-color="#34d399"/><stop offset="100%" stop-color="#065f46"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#g4)"/><path d="M22 95 C25 73 75 73 78 95 Z" fill="#047857"/><circle cx="50" cy="48" r="20" fill="#ffedd5"/><rect x="31" y="22" width="11" height="9" rx="3" fill="#f43f5e"/><rect x="44" y="20" width="12" height="9" rx="3" fill="#fbbf24"/><rect x="58" y="22" width="11" height="9" rx="3" fill="#38bdf8"/><path d="M37 42 L45 45 M63 42 L55 45" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/><circle cx="42" cy="48" r="2.5" fill="#1e293b"/><circle cx="58" cy="48" r="2.5" fill="#1e293b"/><ellipse cx="50" cy="60" rx="5" ry="3.5" fill="#e11d48"/></svg>`
+    svg: `<svg viewBox="0 0 140 150">
+      <defs>
+        <radialGradient id="bg_ll" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#34d399" stop-opacity="0.35"/><stop offset="100%" stop-color="#065f46" stop-opacity="0"/></radialGradient>
+      </defs>
+      <circle cx="70" cy="70" r="64" fill="url(#bg_ll)"/>
+      <!-- 翡翠絲綢睡衣與大串鑰匙 -->
+      <path d="M22 142 C26 96 114 96 118 142 Z" fill="#047857" stroke="#6ee7b7" stroke-width="2"/>
+      <path d="M54 98 L70 116 L86 98" fill="none" stroke="#a7f3d0" stroke-width="3"/>
+      <ellipse cx="36" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+      <ellipse cx="104" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+      <!-- 頭部與滿頭彩色髮捲 -->
+      <circle cx="70" cy="62" r="27" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+      <rect x="43" y="26" width="15" height="12" rx="4" fill="#f43f5e" stroke="#881337" stroke-width="1.5"/>
+      <rect x="62" y="23" width="16" height="12" rx="4" fill="#fbbf24" stroke="#92400e" stroke-width="1.5"/>
+      <rect x="82" y="26" width="15" height="12" rx="4" fill="#38bdf8" stroke="#075985" stroke-width="1.5"/>
+      <path d="M52 54 L63 58 M88 54 L77 58" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="59" cy="62" r="3" fill="#1e293b"/>
+      <circle cx="81" cy="62" r="3" fill="#1e293b"/>
+      <ellipse cx="70" cy="77" rx="6.5" ry="4.5" fill="#e11d48"/>
+    </svg>`
   },
   {
     id: 'young_master', label: '尖沙咀少爺',
-    svg: `<svg viewBox="0 0 100 100"><defs><radialGradient id="g5" cx="50%" cy="35%" r="65%"><stop offset="0%" stop-color="#a855f7"/><stop offset="100%" stop-color="#4c1d95"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#g5)"/><path d="M20 95 C24 72 76 72 80 95 Z" fill="#f8fafc"/><path d="M40 74 L50 85 L60 74" fill="#7e22ce"/><circle cx="50" cy="46" r="20" fill="#ffedd5"/><path d="M29 44 C28 20 74 20 71 44 C64 34 45 30 29 44 Z" fill="#4c1d95"/><circle cx="42" cy="46" r="2.5" fill="#1e293b"/><circle cx="58" cy="46" r="2.5" fill="#1e293b"/><path d="M43 57 Q50 64 58 56" fill="none" stroke="#9a3412" stroke-width="2.3" stroke-linecap="round"/></svg>`
+    svg: `<svg viewBox="0 0 140 150">
+      <defs>
+        <radialGradient id="bg_ym" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#a855f7" stop-opacity="0.35"/><stop offset="100%" stop-color="#4c1d95" stop-opacity="0"/></radialGradient>
+      </defs>
+      <circle cx="70" cy="70" r="64" fill="url(#bg_ym)"/>
+      <!-- 白色禮服與紫領結 -->
+      <path d="M22 142 C26 95 114 95 118 142 Z" fill="#f8fafc" stroke="#c084fc" stroke-width="2.2"/>
+      <polygon points="58,102 70,110 58,118" fill="#7e22ce"/>
+      <polygon points="82,102 70,110 82,118" fill="#7e22ce"/>
+      <circle cx="70" cy="110" r="3.5" fill="#fbbf24"/>
+      <ellipse cx="36" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+      <ellipse cx="104" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+      <!-- 頭部與帥氣紫髮 -->
+      <circle cx="70" cy="60" r="27" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+      <path d="M41 56 C40 24 102 24 99 56 C89 42 63 36 41 56 Z" fill="#581c87"/>
+      <circle cx="59" cy="60" r="3" fill="#1e293b"/>
+      <circle cx="81" cy="60" r="3" fill="#1e293b"/>
+      <path d="M60 75 Q70 84 81 74" fill="none" stroke="#9a3412" stroke-width="2.6" stroke-linecap="round"/>
+    </svg>`
   },
   {
     id: 'uncle_po', label: '深水埗阿伯',
-    svg: `<svg viewBox="0 0 100 100"><defs><radialGradient id="g6" cx="50%" cy="35%" r="65%"><stop offset="0%" stop-color="#fb923c"/><stop offset="100%" stop-color="#9a3412"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#g6)"/><path d="M22 95 C25 74 75 74 78 95 Z" fill="#f1f5f9"/><circle cx="50" cy="47" r="20" fill="#fed7aa"/><path d="M31 38 Q50 26 69 38" fill="none" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/><path d="M38 46 Q42 43 46 46 M54 46 Q58 43 62 46" fill="none" stroke="#1e293b" stroke-width="2.3" stroke-linecap="round"/><path d="M43 58 Q50 64 57 58" fill="none" stroke="#7c2d12" stroke-width="2.3" stroke-linecap="round"/></svg>`
+    svg: `<svg viewBox="0 0 140 150">
+      <defs>
+        <radialGradient id="bg_up" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#fb923c" stop-opacity="0.35"/><stop offset="100%" stop-color="#9a3412" stop-opacity="0"/></radialGradient>
+      </defs>
+      <circle cx="70" cy="70" r="64" fill="url(#bg_up)"/>
+      <!-- 經典白背心與手搖葵扇 -->
+      <path d="M24 142 C28 96 112 96 116 142 Z" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
+      <path d="M44 98 L44 142 L96 142 L96 98 Q70 116 44 98 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+      <ellipse cx="36" cy="134" rx="12" ry="8.5" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
+      <ellipse cx="104" cy="134" rx="12" ry="8.5" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
+      <!-- 慈祥笑臉 -->
+      <circle cx="70" cy="61" r="27" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
+      <path d="M44 48 Q70 32 96 48" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round"/>
+      <path d="M53 60 Q59 55 65 60 M75 60 Q81 55 87 60" fill="none" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round"/>
+      <path d="M60 76 Q70 85 80 76" fill="none" stroke="#7c2d12" stroke-width="2.6" stroke-linecap="round"/>
+    </svg>`
   }
 ];
 
@@ -954,8 +1131,8 @@ let selectedAvatarId = localStorage.getItem('mj_avatar_id') || 'uncle_three';
 function renderAvatarPicker() {
   $('avatarPicker').innerHTML = AVATAR_CATALOG.map(a => `
     <button type="button" onclick="pickAvatar('${a.id}')"
-      class="p-1.5 rounded-xl border flex flex-col items-center gap-1 transition ${selectedAvatarId === a.id ? 'bg-amber-400/25 border-amber-400 text-amber-200' : 'bg-white/5 border-white/15 text-white/70 hover:bg-white/10'}">
-      <div class="w-9 h-9 rounded-full overflow-hidden border border-amber-300/60">${a.svg}</div>
+      class="p-1.5 rounded-xl border flex flex-col items-center gap-0.5 transition ${selectedAvatarId === a.id ? 'bg-amber-400/25 border-amber-400 text-amber-200' : 'bg-white/5 border-white/15 text-white/70 hover:bg-white/10'}">
+      <div class="w-12 h-12 overflow-hidden">${a.svg}</div>
       <span class="text-[11px] font-bold">${a.label}</span>
     </button>
   `).join('');
@@ -1233,7 +1410,16 @@ const REAL_HAND_SVG = `
   <path d="M33 65 C25 60 22 50 27 46 C31 43 35 49 36 56" fill="#eab58b" stroke="#b87d56" stroke-width="2.2"/>
 </svg>`;
 
-function triggerRealHandSlam(relativePos, tileId) {
+function bounceCharacter(seatIdx) {
+  const el = document.getElementById(`charWrap_${seatIdx}`);
+  if (!el) return;
+  el.classList.remove('char-action-pop');
+  void el.offsetWidth;
+  el.classList.add('char-action-pop');
+}
+
+function triggerRealHandSlam(relativePos, tileId, seatIdx) {
+  bounceCharacter(seatIdx);
   const fx = $('fxLayer'), felt = $('mahjongFelt');
   const actor = document.createElement('div');
   actor.className = `hand-slam-actor slam-from-${relativePos}`;
@@ -1250,7 +1436,8 @@ function triggerRealHandSlam(relativePos, tileId) {
   setTimeout(() => actor.remove(), 620);
 }
 
-function triggerCallBanner(text) {
+function triggerCallBanner(text, seatIdx) {
+  bounceCharacter(seatIdx);
   playRealSound('call');
   triggerHaptic([40, 30, 60]);
   const fx = $('fxLayer');
@@ -1287,9 +1474,9 @@ const ICE_SERVERS = {
 let localStream = null;
 let micEnabled = false;
 let camEnabled = false;
-const peerConnections = new Map(); // remotePlayerId -> RTCPeerConnection
-const remoteStreams = new Map();   // remotePlayerId -> MediaStream
-const speakingState = new Map();   // playerId -> boolean
+const peerConnections = new Map();
+const remoteStreams = new Map();
+const speakingState = new Map();
 let zoomedVideoPlayerId = null;
 
 window.toggleVideoZoom = (targetPid) => {
@@ -1338,8 +1525,8 @@ function setupVoiceActivityDetector(pid, stream) {
 }
 
 function updateSpeakingRingUI() {
-  document.querySelectorAll('[data-avatar-pid]').forEach(el => {
-    const pid = el.getAttribute('data-avatar-pid');
+  document.querySelectorAll('[data-char-pid]').forEach(el => {
+    const pid = el.getAttribute('data-char-pid');
     el.classList.toggle('speaking', Boolean(speakingState.get(pid)));
   });
 }
@@ -1413,9 +1600,7 @@ async function ensureLocalStream(needAudio, needVideo) {
       });
 
       if (localStream) {
-        newStream.getTracks().forEach(track => {
-          localStream.addTrack(track);
-        });
+        newStream.getTracks().forEach(track => localStream.addTrack(track));
       } else {
         localStream = newStream;
       }
@@ -1423,7 +1608,6 @@ async function ensureLocalStream(needAudio, needVideo) {
       if (wantAudio) setupVoiceActivityDetector(playerId, localStream);
       getOrCreateMediaElement(playerId, localStream, true);
 
-      // 重新協商已建立的連線以推流新軌道
       peerConnections.forEach((pc, remotePid) => {
         localStream.getTracks().forEach(track => {
           const senders = pc.getSenders();
@@ -1450,9 +1634,7 @@ async function renegotiatePeer(remotePid, pc) {
 }
 
 function createPeerConnection(remotePid, isInitiator) {
-  if (peerConnections.has(remotePid)) {
-    peerConnections.get(remotePid).close();
-  }
+  if (peerConnections.has(remotePid)) peerConnections.get(remotePid).close();
   const pc = new RTCPeerConnection(ICE_SERVERS);
   peerConnections.set(remotePid, pc);
 
@@ -1474,9 +1656,7 @@ function createPeerConnection(remotePid, isInitiator) {
     if (gameState) renderState(gameState);
   };
 
-  if (isInitiator) {
-    renegotiatePeer(remotePid, pc);
-  }
+  if (isInitiator) renegotiatePeer(remotePid, pc);
   return pc;
 }
 
@@ -1612,7 +1792,7 @@ $('btnStatsModal').onclick = () => {
     return `
       <div class="p-2.5 rounded-xl bg-white/10 border border-white/10 flex justify-between items-center">
         <div class="flex items-center gap-2">
-          <div class="w-8 h-8 rounded-full overflow-hidden border border-amber-400">${getAvatarSVG(s ? s.avatarId : 'uncle_three')}</div>
+          <div class="w-10 h-10 overflow-hidden">${getAvatarSVG(s ? s.avatarId : 'uncle_three')}</div>
           <div>
             <div class="font-black text-amber-200">${s ? s.name : WINDS[idx] + '家'}</div>
             <div class="text-[11px] text-white/60">食胡 ${st.wins} · 自摸 ${st.tsumo} · 出銃 ${st.dealIns} · 最高 ${st.maxFan}番</div>
@@ -1718,7 +1898,7 @@ socket.on('select_ai_seat', ({ roomId, roundText, aiSeats }) => {
     <button type="button" onclick="confirmTakeOver(${item.seat})"
       class="w-full p-3 rounded-xl bg-white/10 hover:bg-amber-400/20 border border-white/15 hover:border-amber-400 flex justify-between items-center transition">
       <div class="flex items-center gap-2.5 text-left">
-        <div class="w-10 h-10 rounded-full overflow-hidden border border-amber-400">${getAvatarSVG(item.avatarId)}</div>
+        <div class="w-11 h-11 overflow-hidden">${getAvatarSVG(item.avatarId)}</div>
         <div>
           <div class="font-black text-amber-300 text-sm">${item.wind}位 · ${item.name}</div>
           <div class="text-[11px] text-white/60">目前點數：${item.score.toLocaleString()} 點</div>
@@ -1816,41 +1996,47 @@ function hideMagnifier() {
   $('mobileMagnifier').classList.add('hidden');
 }
 
-// 掛載即時視訊或虛擬頭像到指定容器
-function mountAvatarOrVideo(containerEl, seatInfo) {
-  if (!containerEl) return;
-  const pid = seatInfo?.playerId || '';
+// 渲染「坐在牌桌旁的卡通虛擬人物」＋「肩旁視訊畫中畫小窗」
+function buildSeatedCharacterHTML(seatIdx, seatInfo, isTurn, pot, bubbleHtml) {
+  if (!seatInfo) {
+    return `<div class="px-3 py-1.5 rounded-full bg-black/55 border border-white/15 text-[11px] text-white/50">空位等待中</div>`;
+  }
+  const pid = seatInfo.playerId || '';
+  const isSpeaking = Boolean(speakingState.get(pid));
+  const cls = `seated-char-wrap ${isTurn ? 'is-turn' : ''} ${isSpeaking ? 'speaking' : ''}`;
+
+  return `
+    <div id="charWrap_${seatIdx}" data-char-pid="${pid}" class="${cls}" onclick="toggleVideoZoom('${pid}')">
+      ${seatInfo.micOn ? `<span class="mic-status-pill">🎤</span>` : ''}
+      <div id="charVideoSlot_${seatIdx}"></div>
+      <div class="seated-char-body">${getAvatarSVG(seatInfo.avatarId)}</div>
+      <div class="char-nameplate">
+        <div class="text-[10px] sm:text-[11px] font-black text-amber-200 truncate max-w-[78px] sm:max-w-[96px]">
+          ${seatInfo.isHost ? '👑' : ''}${seatInfo.name}${seatInfo.isAuto ? '<span class="ml-0.5 px-1 rounded bg-amber-400 text-slate-950 text-[8px]">託</span>' : ''}
+        </div>
+        <div class="text-[9px] sm:text-[10px] text-emerald-300 font-mono leading-none mt-0.5">
+          ${gameState.scores[seatIdx].toLocaleString()}${pot > 0 ? `<span class="text-rose-400">(-${pot})</span>` : ''}
+        </div>
+      </div>
+      ${bubbleHtml}
+    </div>`;
+}
+
+function attachVideoPipIfActive(slotEl, seatInfo) {
+  if (!slotEl || !seatInfo) return;
+  const pid = seatInfo.playerId || '';
   const isMe = pid === playerId;
-  const isCamActive = seatInfo && !seatInfo.isAi && seatInfo.camOn;
+  const isCamActive = !seatInfo.isAi && seatInfo.camOn;
   const stream = isMe ? localStream : remoteStreams.get(pid);
   const hasStreamVideo = isCamActive && stream && stream.getVideoTracks().length > 0;
 
-  containerEl.setAttribute('data-avatar-pid', pid);
-  containerEl.classList.toggle('has-video', Boolean(hasStreamVideo));
-  containerEl.classList.toggle('video-zoomed', Boolean(hasStreamVideo && zoomedVideoPlayerId === pid));
-  containerEl.classList.toggle('speaking', Boolean(speakingState.get(pid)));
-
   if (hasStreamVideo) {
     const vidEl = getOrCreateMediaElement(pid, stream, isMe);
-    if (vidEl.parentElement !== containerEl) {
-      containerEl.innerHTML = '';
-      containerEl.appendChild(vidEl);
-    }
-  } else {
-    // 若視訊關閉，將 video 歸還至隱藏池以免中斷音軌
-    const existingVid = containerEl.querySelector('video');
-    if (existingVid) $('rtcMediaPool').appendChild(existingVid);
-    containerEl.innerHTML = getAvatarSVG(seatInfo ? seatInfo.avatarId : selectedAvatarId);
-  }
-
-  if (seatInfo && !seatInfo.isAi && seatInfo.micOn) {
-    let pill = containerEl.querySelector('.mic-status-pill');
-    if (!pill) {
-      pill = document.createElement('span');
-      pill.className = 'mic-status-pill';
-      pill.textContent = '🎤';
-      containerEl.appendChild(pill);
-    }
+    const pip = document.createElement('div');
+    pip.className = `char-video-pip ${zoomedVideoPlayerId === pid ? 'video-zoomed' : ''}`;
+    pip.appendChild(vidEl);
+    slotEl.innerHTML = '';
+    slotEl.appendChild(pip);
   }
 }
 
@@ -1864,7 +2050,7 @@ function renderState(state) {
   for (let s = 0; s < 4; s++) {
     const curLen = state.rivers[s].length;
     if (curLen > prevRiverLens[s] && curLen > 0) {
-      triggerRealHandSlam(seatPosMap[s], state.rivers[s][curLen - 1]);
+      triggerRealHandSlam(seatPosMap[s], state.rivers[s][curLen - 1], s);
     }
     prevRiverLens[s] = curLen;
 
@@ -1872,7 +2058,7 @@ function renderState(state) {
     if (curMeldLen > prevMeldLens[s]) {
       const lastMeld = state.melds[s][curMeldLen - 1];
       const label = lastMeld.type === 'pon' ? '碰！' : lastMeld.type === 'chi' ? '吃！' : '槓！';
-      triggerCallBanner(label);
+      triggerCallBanner(label, s);
     }
     prevMeldLens[s] = curMeldLen;
 
@@ -1889,7 +2075,7 @@ function renderState(state) {
     }
   }
 
-  // 在重新渲染對手區前，先把所有正在播放的 video 暫存回 mediaPool，避免被 innerHTML 銷毀
+  // 在重新渲染角色前，先把正在播放的 video 暫存回 mediaPool，避免被 innerHTML 銷毀
   document.querySelectorAll('.mahjong-felt video').forEach(v => $('rtcMediaPool').appendChild(v));
 
   gameState = state;
@@ -1974,6 +2160,7 @@ function renderState(state) {
     const info = state.seats[s];
     const flowers = (state.flowers && state.flowers[s]) ? state.flowers[s] : [];
     const pot = (state.laZhuangPot && state.laZhuangPot[s]) || 0;
+    const isTurn = state.phase === 'discard' && state.turn === s;
 
     const showOpenTiles = (state.isSpectator || state.phase === 'over') && state.allHandsRevealed && state.allHandsRevealed[s];
     const backs = showOpenTiles
@@ -2000,50 +2187,47 @@ function renderState(state) {
 
     const b = activeBubbles[s];
     const bubblePos = sideDir === 'left'
-      ? 'left: 64px; top: 4px;'
+      ? 'left: 76px; top: 8px;'
       : sideDir === 'right'
-        ? 'right: 64px; top: 4px;'
-        : 'top: 40px; left: 50%; transform: translateX(-50%);';
+        ? 'right: 76px; top: 8px;'
+        : 'top: 52px; left: 50%; transform: translateX(-50%);';
     const bubbleHtml = b ? `<div id="bubble_${s}" class="speech-bubble" style="${bubblePos}">${b.text}</div>` : '';
 
-    const avatarHtml = info
-      ? `<div class="flex items-center justify-center gap-1 mb-0.5 relative">
-          <div id="oppAvatar_${s}" class="avatar-badge" onclick="toggleVideoZoom('${info.playerId || ''}')"></div>
-          <div class="text-left leading-tight">
-            <div class="text-[10px] sm:text-[11px] font-black text-amber-200 truncate max-w-[54px] sm:max-w-none">
-              ${info.isHost ? '👑' : ''}${info.name}${info.isAuto ? '<span class="ml-0.5 px-1 rounded bg-amber-400 text-slate-950 text-[8px]">託</span>' : ''}
-            </div>
-            <div class="text-[9px] sm:text-[10px] text-emerald-200/85 font-mono">
-              ${state.scores[s]}${pot > 0 ? `<span class="text-rose-400">(-${pot})</span>` : ''}
-            </div>
-          </div>
-          ${bubbleHtml}
-        </div>`
-      : `<div class="text-center mb-1"><span class="text-[10px] px-2 py-0.5 rounded-full bg-black/60 text-white/50">空位</span></div>`;
+    const charHtml = buildSeatedCharacterHTML(s, info, isTurn, pot, bubbleHtml);
 
     return `
-      ${avatarHtml}
-      ${backs}
-      ${(flowersHtml || meldsHtml) ? `<div class="mt-0.5 flex flex-wrap justify-center items-center gap-0.5">${flowersHtml}${meldsHtml}</div>` : ''}`;
+      ${charHtml}
+      <div class="flex flex-col items-center">
+        ${backs}
+        ${(flowersHtml || meldsHtml) ? `<div class="mt-0.5 flex flex-wrap justify-center items-center gap-0.5">${flowersHtml}${meldsHtml}</div>` : ''}
+      </div>`;
   };
 
   $('seatTop').innerHTML = renderOpp(topSeat, null);
   $('seatLeft').innerHTML = renderOpp(leftSeat, 'left');
   $('seatRight').innerHTML = renderOpp(rightSeat, 'right');
 
-  mountAvatarOrVideo($(`oppAvatar_${topSeat}`), state.seats[topSeat]);
-  mountAvatarOrVideo($(`oppAvatar_${leftSeat}`), state.seats[leftSeat]);
-  mountAvatarOrVideo($(`oppAvatar_${rightSeat}`), state.seats[rightSeat]);
-
+  // 渲染自家坐在左下角的卡通人物
   const myInfo = state.seats[me];
-  mountAvatarOrVideo($('myAvatarBox'), myInfo || { playerId, avatarId: selectedAvatarId, micOn: micEnabled, camOn: camEnabled });
-
-  const myBubble = activeBubbles[me];
-  $('myBubbleBox').innerHTML = myBubble
-    ? `<div id="bubble_${me}" class="speech-bubble" style="bottom: 48px; left: 0;">${myBubble.text}</div>`
-    : '';
-
   const myPot = (state.laZhuangPot && state.laZhuangPot[me]) || 0;
+  const myBubble = activeBubbles[me];
+  const myBubbleHtml = myBubble
+    ? `<div id="bubble_${me}" class="speech-bubble" style="bottom: 72px; left: 12px;">${myBubble.text}</div>`
+    : '';
+  const isMyTurnNow = state.phase === 'discard' && state.turn === me;
+  $('selfCornerSeat').innerHTML = buildSeatedCharacterHTML(
+    me,
+    myInfo || { playerId, name: '我', avatarId: selectedAvatarId, micOn: micEnabled, camOn: camEnabled },
+    isMyTurnNow,
+    myPot,
+    myBubbleHtml
+  );
+
+  // 為四個座位掛載即時視訊小窗（如有開啟鏡頭）
+  [me, rightSeat, topSeat, leftSeat].forEach(s => {
+    attachVideoPipIfActive($(`charVideoSlot_${s}`), state.seats[s]);
+  });
+
   $('myPotBadge').classList.toggle('hidden', myPot === 0);
   $('myPotBadge').textContent = `拉莊:-${myPot}`;
 
