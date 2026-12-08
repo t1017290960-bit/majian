@@ -9,25 +9,28 @@ const io = new Server(server, { cors: { origin: '*' } });
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-const WINDS = ['東', '南', '西', '北'];
-const TILE_NAMES = Array.from({ length: 9 }, (_, i) => (i + 1) + '萬')
-  .concat(Array.from({ length: 9 }, (_, i) => (i + 1) + '筒'))
-  .concat(Array.from({ length: 9 }, (_, i) => (i + 1) + '索'))
+// ==================== 1. 香港麻將常數與角色庫 ====================
+const TILE_NAMES = Array.from({ length: 9 }, (_, i) => `${i + 1}萬`)
+  .concat(Array.from({ length: 9 }, (_, i) => `${i + 1}筒`))
+  .concat(Array.from({ length: 9 }, (_, i) => `${i + 1}索`))
   .concat(['東風', '南風', '西風', '北風', '紅中', '發財', '白板'])
   .concat(['1春', '2夏', '3秋', '4冬', '1梅', '2蘭', '3菊', '4竹']);
 
-const AI_PROFILES = [
-  { name: '雀神三叔', avatarId: 'uncle_three' },
-  { name: '旺角十三妹', avatarId: 'sister_13' },
-  { name: '中環大狀', avatarId: 'barrister_chan' },
-  { name: '九龍包租婆', avatarId: 'landlady_lau' },
-  { name: '尖沙咀少爺', avatarId: 'young_master' },
-  { name: '深水埗阿伯', avatarId: 'uncle_po' }
+const WINDS = ['東', '南', '西', '北'];
+
+const AVATAR_POOL = [
+  { id: 'uncle_three', name: '雀神三叔(AI)' },
+  { id: 'sister_13', name: '旺角十三妹(AI)' },
+  { id: 'barrister_chan', name: '中環大狀(AI)' },
+  { id: 'landlady_lau', name: '九龍包租婆(AI)' },
+  { id: 'young_master', name: '尖沙咀少爺(AI)' },
+  { id: 'uncle_po', name: '深水埗阿伯(AI)' }
 ];
 
 const rooms = new Map();
 
-function createDeck144() {
+// ==================== 2. 牌型與香港麻將番數引擎 ====================
+function createFullDeck() {
   const deck = [];
   for (let t = 0; t < 34; t++) {
     for (let k = 0; k < 4; k++) deck.push(t);
@@ -46,7 +49,7 @@ function sortHand(hand) {
 
 function getCounts(tiles) {
   const c = Array(34).fill(0);
-  tiles.forEach(t => { if (t >= 0 && t < 34) c[t]++; });
+  for (const t of tiles) if (t >= 0 && t < 34) c[t]++;
   return c;
 }
 
@@ -66,35 +69,28 @@ function canFormMelds(c) {
   return false;
 }
 
-function isThirteenOrphans(hand, melds) {
-  if (melds.length > 0 || hand.length !== 14) return false;
+function isThirteenOrphans(tiles) {
+  if (tiles.length !== 14) return false;
   const orphans = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
-  const c = getCounts(hand);
+  const c = getCounts(tiles);
   let hasPair = false;
   for (const o of orphans) {
     if (c[o] === 0) return false;
     if (c[o] === 2) hasPair = true;
   }
-  return hasPair;
+  return hasPair && tiles.every(t => orphans.includes(t));
 }
 
-function isSevenPairs(hand, melds) {
-  if (melds.length > 0 || hand.length !== 14) return false;
-  const c = getCounts(hand);
-  let pairs = 0;
-  for (let i = 0; i < 34; i++) {
-    if (c[i] === 2) pairs++;
-    else if (c[i] === 4) pairs += 2;
-    else if (c[i] !== 0) return false;
-  }
-  return pairs === 7;
+function isSevenPairs(tiles) {
+  if (tiles.length !== 14) return false;
+  const c = getCounts(tiles);
+  return c.filter(x => x === 2).length + c.filter(x => x === 4).length * 2 === 7;
 }
 
-function canWin(hand, melds) {
-  if (hand.length + melds.length * 3 !== 14) return false;
-  if (isThirteenOrphans(hand, melds)) return true;
-  if (isSevenPairs(hand, melds)) return true;
-  const c = getCounts(hand);
+function checkCanWin(standingHand, meldsCount) {
+  if (standingHand.length + meldsCount * 3 !== 14) return false;
+  if (meldsCount === 0 && (isThirteenOrphans(standingHand) || isSevenPairs(standingHand))) return true;
+  const c = getCounts(standingHand);
   for (let i = 0; i < 34; i++) {
     if (c[i] >= 2) {
       c[i] -= 2;
@@ -105,988 +101,968 @@ function canWin(hand, melds) {
   return false;
 }
 
-function findBestDecomposition(hand, melds) {
-  const c = getCounts(hand);
-  let best = null;
-
-  function backtrack(groups) {
-    const i = c.findIndex(x => x > 0);
-    if (i === -1) {
-      const allGroups = [...melds.map(m => ({ type: m.type === 'chi' ? 'chi' : 'pon', tile: m.tiles[0] })), ...groups];
-      const pons = allGroups.filter(g => g.type === 'pon').length;
-      if (!best || pons > best.pons) best = { groups: allGroups, pons };
-      return;
-    }
-    if (c[i] >= 3) {
-      c[i] -= 3;
-      backtrack([...groups, { type: 'pon', tile: i }]);
-      c[i] += 3;
-    }
-    if (i < 27 && i % 9 <= 6 && c[i + 1] > 0 && c[i + 2] > 0) {
-      c[i]--; c[i + 1]--; c[i + 2]--;
-      backtrack([...groups, { type: 'chi', tile: i }]);
-      c[i]++; c[i + 1]++; c[i + 2]++;
-    }
+function decomposeMelds(c) {
+  const i = c.findIndex(x => x > 0);
+  if (i === -1) return [];
+  if (c[i] >= 3) {
+    c[i] -= 3;
+    const res = decomposeMelds(c);
+    c[i] += 3;
+    if (res !== null) return [{ type: 'pon', tile: i }, ...res];
   }
-
-  for (let p = 0; p < 34; p++) {
-    if (c[p] >= 2) {
-      c[p] -= 2;
-      backtrack([]);
-      c[p] += 2;
-    }
+  if (i < 27 && i % 9 <= 6 && c[i + 1] > 0 && c[i + 2] > 0) {
+    c[i]--; c[i + 1]--; c[i + 2]--;
+    const res = decomposeMelds(c);
+    c[i]++; c[i + 1]++; c[i + 2]++;
+    if (res !== null) return [{ type: 'chi', tile: i }, ...res];
   }
-  return best ? best.groups : [];
+  return null;
 }
 
-function evaluateHongKongYaku(room, seat, hand, melds, isTsumo, extraFlags = {}) {
+function calculateHongKongFan(room, seatIdx, standingHand, isTsumo) {
+  const melds = room.melds[seatIdx];
+  const flowers = room.flowers[seatIdx] || [];
+  const seatWindTile = 27 + ((seatIdx - room.dealer + 4) % 4);
+  const roundWindTile = 27 + room.roundWind;
   const yaku = [];
-  const seatWind = (seat - room.dealer + 4) % 4;
-  const roundWind = room.roundWind;
-  const flowers = room.flowers[seat] || [];
+
+  if (melds.length === 0 && isThirteenOrphans(standingHand)) {
+    yaku.push({ name: '十三么（例牌）', fan: room.maxFan });
+    return { totalFan: room.maxFan, yaku };
+  }
+
+  const allTiles = [...standingHand, ...melds.flatMap(m => m.realTiles || m.tiles.filter(t => t >= 0))];
+  const suits = new Set(allTiles.filter(t => t < 27).map(t => Math.floor(t / 9)));
+  const hasHonors = allTiles.some(t => t >= 27 && t < 34);
+
+  if (suits.size === 0 && hasHonors) yaku.push({ name: '字一色', fan: 10 });
+  else if (suits.size === 1 && !hasHonors) yaku.push({ name: '清一色', fan: 7 });
+  else if (suits.size === 1 && hasHonors) yaku.push({ name: '混一色', fan: 3 });
+
   const isConcealed = melds.every(m => m.type === 'ankan');
+  if (isConcealed && isTsumo) yaku.push({ name: '門前清自摸', fan: 1 });
+  else if (isTsumo) yaku.push({ name: '自摸', fan: 1 });
+  else if (isConcealed) yaku.push({ name: '門前清', fan: 1 });
 
-  if (isThirteenOrphans(hand, melds)) {
-    return { yaku: [{ name: '十三么（例牌）', fan: room.maxFan }], totalFan: room.maxFan };
-  }
-
-  const allTiles = [...hand];
-  melds.forEach(m => {
-    const base = m.tiles.slice(0, 3);
-    allTiles.push(...base);
-  });
-
-  const suits = new Set();
-  let hasHonor = false;
-  let allTerminalsOrHonors = true;
-  let allTerminals = true;
-
-  allTiles.forEach(t => {
-    if (t < 27) {
-      suits.add(Math.floor(t / 9));
-      const r = t % 9;
-      if (r !== 0 && r !== 8) { allTerminalsOrHonors = false; allTerminals = false; }
-    } else {
-      hasHonor = true;
-      allTerminals = false;
-    }
-  });
-
-  if (suits.size === 1 && !hasHonor) yaku.push({ name: '清一色', fan: 7 });
-  else if (suits.size === 1 && hasHonor) yaku.push({ name: '混一色', fan: 3 });
-  else if (suits.size === 0 && hasHonor) yaku.push({ name: '字一色（例牌）', fan: room.maxFan });
-
-  if (allTerminals) yaku.push({ name: '清么九（例牌）', fan: room.maxFan });
-  else if (allTerminalsOrHonors && suits.size > 0) yaku.push({ name: '混么九', fan: 4 });
-
-  if (isSevenPairs(hand, melds)) {
-    yaku.push({ name: '七對子（嚦咕嚦咕）', fan: 4 });
-  } else {
-    const groups = findBestDecomposition(hand, melds);
-    const chis = groups.filter(g => g.type === 'chi');
-    const pons = groups.filter(g => g.type === 'pon');
-
-    if (chis.length === 4) yaku.push({ name: '平胡', fan: 1 });
-    if (pons.length === 4) {
-      if (isConcealed && isTsumo) yaku.push({ name: '坎坎胡（例牌）', fan: room.maxFan });
-      else yaku.push({ name: '對對胡', fan: 3 });
-    }
-
-    const counts = getCounts(allTiles);
-    let dragonPons = 0, dragonPairs = 0;
-    [31, 32, 33].forEach((d, idx) => {
-      const names = ['紅中', '發財', '白板'];
-      if (counts[d] >= 3) { dragonPons++; yaku.push({ name: `番子（${names[idx]}）`, fan: 1 }); }
-      else if (counts[d] === 2) dragonPairs++;
-    });
-    if (dragonPons === 3) yaku.push({ name: '大三元（例牌）', fan: room.maxFan });
-    else if (dragonPons === 2 && dragonPairs === 1) yaku.push({ name: '小三元', fan: 5 });
-
-    let windPons = 0, windPairs = 0;
-    [27, 28, 29, 30].forEach((w, idx) => {
-      if (counts[w] >= 3) {
-        windPons++;
-        if (idx === roundWind) yaku.push({ name: `圈風（${WINDS[idx]}）`, fan: 1 });
-        if (idx === seatWind) yaku.push({ name: `門風（${WINDS[idx]}）`, fan: 1 });
-      } else if (counts[w] === 2) windPairs++;
-    });
-    if (windPons === 4) yaku.push({ name: '大四喜（例牌）', fan: room.maxFan });
-    else if (windPons === 3 && windPairs === 1) yaku.push({ name: '小四喜', fan: 6 });
-  }
+  if (room.wall.length === 0) yaku.push({ name: isTsumo ? '海底撈月' : '河底撈魚', fan: 1 });
 
   if (flowers.length === 0) {
     yaku.push({ name: '無花', fan: 1 });
   } else {
+    const seatNum = (seatIdx - room.dealer + 4) % 4;
     const seasons = flowers.filter(f => f >= 34 && f <= 37);
     const plants = flowers.filter(f => f >= 38 && f <= 41);
-    if (seasons.length === 4) yaku.push({ name: '一台花（春夏秋冬）', fan: 2 });
-    if (plants.length === 4) yaku.push({ name: '一台花（梅蘭菊竹）', fan: 2 });
-    flowers.forEach(f => {
-      const flowerSeat = (f - 34) % 4;
-      if (flowerSeat === seatWind) yaku.push({ name: `正花（${TILE_NAMES[f]}）`, fan: 1 });
-    });
+    if (seasons.length === 4) yaku.push({ name: '一台春花', fan: 2 });
+    else seasons.forEach(f => { if ((f - 34) === seatNum) yaku.push({ name: `正花（${TILE_NAMES[f]}）`, fan: 1 }); });
+
+    if (plants.length === 4) yaku.push({ name: '一台梅花', fan: 2 });
+    else plants.forEach(f => { if ((f - 38) === seatNum) yaku.push({ name: `正花（${TILE_NAMES[f]}）`, fan: 1 }); });
   }
 
-  if (isConcealed) yaku.push({ name: '門前清', fan: 1 });
-  if (isTsumo) yaku.push({ name: '自摸', fan: 1 });
-  if (extraFlags.robbingKan) yaku.push({ name: '搶槓', fan: 1 });
-  if (extraFlags.kongBloom) yaku.push({ name: '槓上開花', fan: 1 });
-  if (extraFlags.lastTile) yaku.push({ name: '海底撈月', fan: 1 });
+  let bestDecompFan = -1;
+  let bestDecompYaku = [];
 
-  const rawFan = yaku.reduce((sum, item) => sum + item.fan, 0);
-  return { yaku, totalFan: Math.min(room.maxFan, rawFan) };
+  if (melds.length === 0 && isSevenPairs(standingHand)) {
+    bestDecompFan = 4;
+    bestDecompYaku = [{ name: '七對子', fan: 4 }];
+  }
+
+  const c = getCounts(standingHand);
+  for (let pair = 0; pair < 34; pair++) {
+    if (c[pair] >= 2) {
+      c[pair] -= 2;
+      const handMelds = decomposeMelds(c);
+      c[pair] += 2;
+      if (handMelds !== null) {
+        const subYaku = [];
+        const combined = [
+          ...handMelds.map(m => ({ type: m.type, tile: m.tile, concealed: true })),
+          ...melds.map(m => ({ type: m.type === 'chi' ? 'chi' : 'pon', tile: m.baseTile, concealed: m.type === 'ankan' }))
+        ];
+
+        if (combined.every(m => m.type === 'chi') && pair < 27) subYaku.push({ name: '平胡', fan: 1 });
+        if (combined.every(m => m.type === 'pon')) subYaku.push({ name: '對對胡', fan: 3 });
+
+        const concealedPons = combined.filter(m => m.type === 'pon' && m.concealed).length;
+        if (concealedPons === 4) subYaku.push({ name: '坎坎胡', fan: 8 });
+        else if (concealedPons === 3) subYaku.push({ name: '三暗刻', fan: 2 });
+
+        const dragons = [31, 32, 33];
+        const dragonPons = dragons.filter(d => combined.some(m => m.type === 'pon' && m.tile === d));
+        if (dragonPons.length === 3) subYaku.push({ name: '大三元', fan: 8 });
+        else if (dragonPons.length === 2 && dragons.includes(pair)) subYaku.push({ name: '小三元', fan: 5 });
+        else dragonPons.forEach(d => subYaku.push({ name: `${TILE_NAMES[d]}刻`, fan: 1 }));
+
+        const winds = [27, 28, 29, 30];
+        const windPons = winds.filter(w => combined.some(m => m.type === 'pon' && m.tile === w));
+        if (windPons.length === 4) subYaku.push({ name: '大四喜', fan: 13 });
+        else if (windPons.length === 3 && winds.includes(pair)) subYaku.push({ name: '小四喜', fan: 10 });
+        else {
+          windPons.forEach(w => {
+            if (w === roundWindTile) subYaku.push({ name: `圈風（${TILE_NAMES[w]}）`, fan: 1 });
+            if (w === seatWindTile) subYaku.push({ name: `門風（${TILE_NAMES[w]}）`, fan: 1 });
+          });
+        }
+
+        const fSum = subYaku.reduce((s, x) => s + x.fan, 0);
+        if (fSum > bestDecompFan) {
+          bestDecompFan = fSum;
+          bestDecompYaku = subYaku;
+        }
+      }
+    }
+  }
+
+  const finalYaku = [...yaku, ...bestDecompYaku];
+  if (finalYaku.length === 0) finalYaku.push({ name: '雞胡', fan: 0 });
+  const totalFan = Math.min(room.maxFan, finalYaku.reduce((s, x) => s + x.fan, 0));
+  return { totalFan, yaku: finalYaku };
 }
 
-function calcHongKongPoints(fan, mode) {
-  if (fan <= 0) return 1;
-  if (mode === 'full') return Math.pow(2, fan);
-  if (fan <= 4) return Math.pow(2, fan);
-  const base = Math.pow(2, Math.floor(fan / 2) + 2);
-  return fan % 2 === 1 ? base * 1.5 : base;
+function getFanBasePoints(fan, scoringMode) {
+  const halfTable = [100, 200, 400, 800, 1600, 2400, 3200, 4800, 6400, 9600, 12800, 19200, 25600, 38400];
+  if (scoringMode === 'full') return 100 * Math.pow(2, Math.min(fan, 13));
+  return halfTable[Math.min(fan, halfTable.length - 1)] || 12800;
 }
 
+// ==================== 3. 房間狀態與等候室管理 ====================
 function createRoom(roomId, password = '', isPrivate = false) {
   return {
     roomId,
     password,
     isPrivate,
-    hostPlayerId: null,
+    seats: [null, null, null, null],
+    spectators: [],
+    waitingList: [],
+    scores: [25000, 25000, 25000, 25000],
+    stats: Array.from({ length: 4 }, () => ({ wins: 0, tsumo: 0, dealIns: 0, maxFan: 0 })),
     minFan: 3,
     maxFan: 10,
     scoringMode: 'half',
-    seats: [null, null, null, null],
-    spectators: [],
-    scores: [25000, 25000, 25000, 25000],
-    laZhuangPot: [0, 0, 0, 0],
-    stats: Array.from({ length: 4 }, () => ({ wins: 0, tsumo: 0, dealIns: 0, maxFan: 0 })),
+    phase: 'lobby',
     roundWind: 0,
     dealer: 0,
     honba: 0,
-    phase: 'lobby',
-    deck: [],
-    hands: [[], [], [], []],
-    melds: [[], [], [], []],
-    rivers: [[], [], [], []],
-    flowers: [[], [], [], []],
     turn: 0,
+    wall: [],
+    hands: [[], [], [], []],
+    rivers: [[], [], [], []],
+    melds: [[], [], [], []],
+    flowers: [[], [], [], []],
     lastDiscard: null,
-    pendingClaims: {},
+    pendingClaims: null,
     bubbles: [null, null, null, null],
-    bubbleSeq: 1,
-    deadline: 0,
-    timer: null,
+    bubbleSeq: 0,
     logs: ['歡迎來到正宗香港麻將館！'],
     result: null,
-    finalTournamentSummary: null,
-    justDrewFromKong: false
+    deadline: 0,
+    turnTimer: null,
+    aiTimer: null
   };
 }
 
-function addLog(room, msg) {
-  room.logs.unshift(msg);
-  if (room.logs.length > 25) room.logs.pop();
+function addLog(room, text) {
+  room.logs.unshift(text);
+  if (room.logs.length > 20) room.logs.length = 20;
 }
 
-function setBubble(room, seat, text) {
-  const id = room.bubbleSeq++;
-  room.bubbles[seat] = { id, text };
-  setTimeout(() => {
-    if (room.bubbles[seat] && room.bubbles[seat].id === id) {
-      room.bubbles[seat] = null;
-    }
-  }, 3200);
+function clearTimers(room) {
+  if (room.turnTimer) { clearTimeout(room.turnTimer); room.turnTimer = null; }
+  if (room.aiTimer) { clearTimeout(room.aiTimer); room.aiTimer = null; }
 }
 
-function voiceBroadcast(room, text) {
-  io.to(room.roomId).emit('voice_announce', { text });
-}
-
-function broadcastRoomList() {
+function getPublicRoomList() {
   const list = [];
-  rooms.forEach(r => {
-    if (r.isPrivate) return;
+  for (const r of rooms.values()) {
+    if (r.isPrivate) continue;
+    const host = r.seats.find(s => s && s.isHost) || r.seats.find(Boolean);
     const humanCount = r.seats.filter(s => s && !s.isAi).length;
-    if (humanCount === 0 && r.spectators.length === 0) return;
-    const hostSeat = r.seats.find(s => s && s.playerId === r.hostPlayerId) || r.seats.find(s => s && !s.isAi);
+    if (humanCount === 0) continue;
     const canJoinCount = r.seats.filter(s => !s || s.isAi).length;
     list.push({
       roomId: r.roomId,
       hasPassword: Boolean(r.password),
       phase: r.phase,
-      hostName: hostSeat ? hostSeat.name : '雀友',
+      hostName: host ? host.name : '雀友',
       humanCount,
-      spectatorCount: r.spectators.length,
-      canJoinCount
+      canJoinCount,
+      waitingCount: r.waitingList.length
     });
-  });
-  io.emit('room_list_update', list);
-}
-
-function getDangerAlerts(room, viewerSeat) {
-  const alerts = [];
-  for (let s = 0; s < 4; s++) {
-    if (s === viewerSeat) continue;
-    const name = room.seats[s]?.name || `${WINDS[s]}家`;
-    const m = room.melds[s];
-    if (m.length >= 3) {
-      const suits = new Set(m.flatMap(x => x.tiles.filter(t => t >= 0 && t < 27).map(t => Math.floor(t / 9))));
-      const hasHonor = m.some(x => x.tiles.some(t => t >= 27));
-      if (suits.size === 1 && !hasHonor) {
-        const suitNames = ['萬子', '筒子', '索子'];
-        alerts.push(`⚠️ 警戒！【${name}】已落地三副【${suitNames[[...suits][0]]}】，小心清一色包牌！`);
-      } else if (m.every(x => x.type !== 'chi')) {
-        alerts.push(`⚠️ 警戒！【${name}】已落地三副刻子，小心對對胡！`);
-      }
-      const dragonPons = m.filter(x => x.tiles[0] >= 31 && x.tiles[0] <= 33).length;
-      if (dragonPons >= 2) {
-        alerts.push(`🚨 高度警戒！【${name}】已碰出兩組三元牌，小心大三元包牌！`);
-      }
-    }
   }
-  return alerts;
+  return list;
 }
 
-function getSelfKanOptions(room, seat) {
-  if (room.phase !== 'discard' || room.turn !== seat || room.deck.length <= 14) return [];
+function broadcastRoomList() {
+  io.emit('room_list_update', getPublicRoomList());
+}
+
+function getSelfKanOptions(room, seatIdx) {
+  const c = getCounts(room.hands[seatIdx]);
+  const melds = room.melds[seatIdx];
   const opts = [];
-  const hand = room.hands[seat];
-  const counts = getCounts(hand);
   for (let t = 0; t < 34; t++) {
-    if (counts[t] === 4) opts.push({ type: 'ankan', tile: t });
-  }
-  room.melds[seat].forEach(m => {
-    if (m.type === 'pon' && counts[m.tiles[0]] > 0) {
-      opts.push({ type: 'kakan', tile: m.tiles[0] });
+    if (c[t] === 4) opts.push({ type: 'ankan', tile: t });
+    if (c[t] >= 1 && melds.some(m => m.type === 'pon' && m.baseTile === t)) {
+      opts.push({ type: 'kakan', tile: t });
     }
-  });
+  }
   return opts;
 }
 
-function broadcastState(room) {
-  const sendToSocket = (socketId, viewerSeat, isSpectator) => {
-    const sObj = room.seats[viewerSeat];
-    const myHand = isSpectator ? [] : [...room.hands[viewerSeat]];
-    const myClaim = (!isSpectator && room.phase === 'claim') ? (room.pendingClaims[viewerSeat] || null) : null;
-    const canTsumo = !isSpectator && room.phase === 'discard' && room.turn === viewerSeat &&
-      canWin(myHand, room.melds[viewerSeat]) &&
-      evaluateHongKongYaku(room, viewerSeat, myHand, room.melds[viewerSeat], true, { kongBloom: room.justDrewFromKong }).totalFan >= room.minFan;
+function getChiCombos(hand, tile) {
+  if (tile >= 27) return [];
+  const rank = tile % 9;
+  const c = getCounts(hand);
+  const combos = [];
+  if (rank >= 2 && c[tile - 2] > 0 && c[tile - 1] > 0) combos.push([tile - 2, tile - 1]);
+  if (rank >= 1 && rank <= 7 && c[tile - 1] > 0 && c[tile + 1] > 0) combos.push([tile - 1, tile + 1]);
+  if (rank <= 6 && c[tile + 1] > 0 && c[tile + 2] > 0) combos.push([tile + 1, tile + 2]);
+  return combos;
+}
 
-    const revealAll = isSpectator || room.phase === 'over';
-
-    io.to(socketId).emit('state_update', {
-      roomId: room.roomId,
-      hasPassword: Boolean(room.password),
-      isHost: !isSpectator && sObj && sObj.playerId === room.hostPlayerId,
-      isSpectator,
-      mySeat: viewerSeat,
-      myHand,
-      myIsAuto: !isSpectator && sObj ? Boolean(sObj.isAuto) : false,
-      myAutoMode: !isSpectator && sObj ? (sObj.autoMode || 'balanced') : 'balanced',
-      myAutoWin: !isSpectator && sObj ? Boolean(sObj.autoWin) : false,
-      myClaimOptions: myClaim,
-      selfKanOptions: isSpectator ? [] : getSelfKanOptions(room, viewerSeat),
-      canTsumo,
-      minFan: room.minFan,
-      maxFan: room.maxFan,
-      scoringMode: room.scoringMode,
-      seats: room.seats.map(s => s ? {
-        playerId: s.playerId,
-        name: s.name,
-        avatarId: s.avatarId,
-        isAi: s.isAi,
-        isAuto: Boolean(s.isAuto),
-        isHost: s.playerId === room.hostPlayerId,
-        micOn: Boolean(s.micOn),
-        camOn: Boolean(s.camOn)
-      } : null),
-      scores: room.scores,
-      laZhuangPot: room.laZhuangPot,
-      stats: room.stats,
-      roundWind: room.roundWind,
-      dealer: room.dealer,
-      honba: room.honba,
-      phase: room.phase,
-      wallCount: Math.max(0, room.deck.length - 14),
-      handCounts: room.hands.map(h => h.length),
-      allHandsRevealed: revealAll ? room.hands : null,
-      melds: room.melds,
-      rivers: room.rivers,
-      flowers: room.flowers,
-      turn: room.turn,
-      lastDiscard: room.lastDiscard,
-      bubbles: room.bubbles,
-      dangerAlerts: getDangerAlerts(room, viewerSeat),
-      deadline: room.deadline,
-      logs: room.logs,
-      result: room.result,
-      finalTournamentSummary: room.finalTournamentSummary
-    });
+function getSharedRoomPayload(room) {
+  return {
+    roomId: room.roomId,
+    hasPassword: Boolean(room.password),
+    seats: room.seats.map(s => s ? {
+      playerId: s.playerId, name: s.name, avatarId: s.avatarId,
+      isAi: s.isAi, isHost: s.isHost, isAuto: s.isAuto,
+      micOn: s.micOn, camOn: s.camOn
+    } : null),
+    waitingList: room.waitingList.map(w => ({ playerId: w.playerId, name: w.name, avatarId: w.avatarId })),
+    scores: room.scores,
+    stats: room.stats,
+    minFan: room.minFan,
+    maxFan: room.maxFan,
+    scoringMode: room.scoringMode,
+    phase: room.phase,
+    roundWind: room.roundWind,
+    dealer: room.dealer,
+    honba: room.honba,
+    turn: room.turn,
+    wallCount: room.wall.length,
+    handCounts: room.hands.map(h => h.length),
+    rivers: room.rivers,
+    melds: room.melds,
+    flowers: room.flowers,
+    lastDiscard: room.lastDiscard,
+    bubbles: room.bubbles,
+    logs: room.logs,
+    result: room.result,
+    deadline: room.deadline
   };
+}
 
-  room.seats.forEach((s, idx) => {
-    if (s && !s.isAi && s.socketId) sendToSocket(s.socketId, idx, false);
+function broadcastState(room) {
+  const allHandsRevealed = room.phase === 'over' ? room.hands.map(h => [...h]) : null;
+  const base = getSharedRoomPayload(room);
+
+  room.seats.forEach((seat, idx) => {
+    if (!seat || !seat.socketId) return;
+    const sock = io.sockets.sockets.get(seat.socketId);
+    if (!sock) return;
+
+    const isMyTurnDiscard = room.phase === 'discard' && room.turn === idx;
+    const canTsumo = isMyTurnDiscard && checkCanWin(room.hands[idx], room.melds[idx].length) &&
+      calculateHongKongFan(room, idx, room.hands[idx], true).totalFan >= room.minFan;
+
+    sock.emit('state_update', {
+      ...base,
+      isHost: Boolean(seat.isHost),
+      isSpectator: false,
+      isWaitingEntry: false,
+      mySeat: idx,
+      myHand: room.hands[idx],
+      myIsAuto: Boolean(seat.isAuto),
+      myAutoWin: Boolean(seat.autoWin),
+      canTsumo,
+      selfKanOptions: isMyTurnDiscard && room.wall.length > 0 ? getSelfKanOptions(room, idx) : [],
+      myClaimOptions: (room.phase === 'claim' && room.pendingClaims) ? room.pendingClaims.options[idx] : null,
+      allHandsRevealed
+    });
   });
+
   room.spectators.forEach(sp => {
-    if (sp.socketId) sendToSocket(sp.socketId, 0, true);
+    const sock = io.sockets.sockets.get(sp.socketId);
+    if (!sock) return;
+    const isWaitingEntry = room.waitingList.some(w => w.playerId === sp.playerId);
+    sock.emit('state_update', {
+      ...base,
+      isHost: false,
+      isSpectator: true,
+      isWaitingEntry,
+      mySeat: 0,
+      myHand: [],
+      allHandsRevealed: room.hands.map(h => [...h])
+    });
   });
 }
 
-function drawTileWithFlowers(room, seat, fromBack = false) {
-  while (room.deck.length > 14) {
-    const tile = fromBack ? room.deck.pop() : room.deck.shift();
-    if (tile >= 34) {
-      room.flowers[seat].push(tile);
-      const name = room.seats[seat]?.name || WINDS[seat];
-      addLog(room, `🌸 ${name} 補花摸到【${TILE_NAMES[tile]}】`);
-      setBubble(room, seat, `補花！摸到${TILE_NAMES[tile]}🌸`);
-      fromBack = true;
-    } else {
-      room.hands[seat].push(tile);
-      return tile;
+// ==================== 4. 發牌、補花與出牌流程 ====================
+function drawTileForSeat(room, seatIdx, isStarting = false) {
+  while (room.wall.length > 0) {
+    const t = room.wall.pop();
+    if (t >= 34) {
+      room.flowers[seatIdx].push(t);
+      if (!isStarting) {
+        const seatName = room.seats[seatIdx]?.name || `${WINDS[seatIdx]}位`;
+        addLog(room, `${seatName} 補花【${TILE_NAMES[t]}】`);
+        io.to(room.roomId).emit('voice_announce', { text: '補花' });
+      }
+      continue;
     }
+    room.hands[seatIdx].push(t);
+    return t;
   }
   return null;
 }
 
-function startNewRound(room) {
-  if (room.timer) clearTimeout(room.timer);
-  room.deck = createDeck144();
+function startNewHand(room) {
+  clearTimers(room);
+  room.wall = createFullDeck();
   room.hands = [[], [], [], []];
-  room.melds = [[], [], [], []];
   room.rivers = [[], [], [], []];
+  room.melds = [[], [], [], []];
   room.flowers = [[], [], [], []];
   room.lastDiscard = null;
-  room.pendingClaims = {};
-  room.bubbles = [null, null, null, null];
+  room.pendingClaims = null;
   room.result = null;
-  room.finalTournamentSummary = null;
-  room.justDrewFromKong = false;
+  room.phase = 'discard';
 
-  for (let i = 0; i < 13; i++) {
+  for (let r = 0; r < 13; r++) {
     for (let s = 0; s < 4; s++) {
-      const seat = (room.dealer + s) % 4;
-      drawTileWithFlowers(room, seat, false);
+      drawTileForSeat(room, (room.dealer + s) % 4, true);
     }
   }
   for (let s = 0; s < 4; s++) sortHand(room.hands[s]);
 
   room.turn = room.dealer;
-  room.phase = 'discard';
-  drawTileWithFlowers(room, room.dealer, false);
+  if (drawTileForSeat(room, room.dealer, false) === null) return handleDrawGame(room);
 
-  addLog(room, `🎲 ${WINDS[room.roundWind]}圈${WINDS[room.dealer]}局開始！莊家：${room.seats[room.dealer].name}`);
+  const dealerName = room.seats[room.dealer]?.name || `${WINDS[room.dealer]}位`;
+  addLog(room, `🀄 ${WINDS[room.roundWind]}圈${WINDS[room.dealer]}局開始！莊家：${dealerName}`);
+  scheduleTurn(room);
   broadcastState(room);
-  scheduleTurnAction(room);
+  broadcastRoomList();
 }
 
-function handleDrawGame(room) {
-  if (room.timer) clearTimeout(room.timer);
-  room.phase = 'over';
-  room.deadline = 0;
-  room.honba++;
-  room.result = {
-    headline: '🌊 荒牌流局！莊家連莊',
-    sub: `海底剩餘 14 張王牌，無人食胡，本局流局（${room.honba}連莊）`,
-    yaku: []
-  };
-  addLog(room, '🌊 海底牌摸盡，荒牌流局！');
-  voiceBroadcast(room, '荒牌流局');
-  broadcastState(room);
-}
-
-function finishWin(room, winnerSeat, loserSeat, winTile, isTsumo, extraFlags = {}) {
-  if (room.timer) clearTimeout(room.timer);
-  const fullHand = isTsumo ? [...room.hands[winnerSeat]] : [...room.hands[winnerSeat], winTile];
-  const { yaku, totalFan } = evaluateHongKongYaku(room, winnerSeat, fullHand, room.melds[winnerSeat], isTsumo, extraFlags);
-  const basePts = calcHongKongPoints(totalFan, room.scoringMode) * 100;
-  const honbaBonus = room.honba * 100;
-
-  const winnerName = room.seats[winnerSeat].name;
-  room.stats[winnerSeat].wins++;
-  if (isTsumo) room.stats[winnerSeat].tsumo++;
-  if (totalFan > room.stats[winnerSeat].maxFan) room.stats[winnerSeat].maxFan = totalFan;
-
-  let subText = '';
-  if (isTsumo) {
-    let totalWon = 0;
-    for (let s = 0; s < 4; s++) {
-      if (s === winnerSeat) continue;
-      const isDealerInvolvement = (s === room.dealer || winnerSeat === room.dealer);
-      const pay = (isDealerInvolvement ? basePts * 2 : basePts) + honbaBonus;
-      room.scores[s] -= pay;
-      totalWon += pay;
-    }
-    room.scores[winnerSeat] += totalWon;
-    subText = `${winnerName} 自摸 ${totalFan} 番，三家共付 +${totalWon.toLocaleString()} 點！`;
-    voiceBroadcast(room, `${winnerName}自摸，${totalFan}番！`);
-  } else {
-    room.stats[loserSeat].dealIns++;
-    const loserName = room.seats[loserSeat].name;
-    const isDealerInvolvement = (loserSeat === room.dealer || winnerSeat === room.dealer);
-    const pay = (isDealerInvolvement ? basePts * 2 : basePts) + honbaBonus;
-    room.scores[loserSeat] -= pay;
-    room.scores[winnerSeat] += pay;
-    subText = `${winnerName} 食出 ${loserName} 的【${TILE_NAMES[winTile]}】（${totalFan} 番），得 +${pay.toLocaleString()} 點！`;
-    voiceBroadcast(room, `${winnerName}食胡，${totalFan}番！`);
-  }
-
-  const standingBeforeWin = [...room.hands[winnerSeat]];
-  if (isTsumo) {
-    const idx = standingBeforeWin.indexOf(winTile);
-    if (idx >= 0) standingBeforeWin.splice(idx, 1);
-  }
-  sortHand(standingBeforeWin);
-
-  room.phase = 'over';
-  room.deadline = 0;
-  room.result = {
-    headline: isTsumo ? `🎉 ${winnerName} 自摸食胡（${totalFan} 番）` : `🎉 ${winnerName} 食胡（${totalFan} 番）`,
-    sub: subText,
-    yaku,
-    winnerSeat,
-    winTile,
-    winnerMelds: room.melds[winnerSeat],
-    winnerStandingHand: standingBeforeWin
-  };
-
-  addLog(room, `🏆 ${subText}`);
-
-  if (winnerSeat === room.dealer) {
-    room.honba++;
-  } else {
-    room.honba = 0;
-    room.dealer = (room.dealer + 1) % 4;
-    if (room.dealer === 0) {
-      room.roundWind = (room.roundWind + 1) % 4;
-      if (room.roundWind === 0) {
-        const ranked = room.seats.map((s, idx) => ({ idx, name: s.name, score: room.scores[idx] }))
-          .sort((a, b) => b.score - a.score);
-        room.finalTournamentSummary = {
-          awards: [
-            { badge: '👑 雀神總冠軍', name: ranked[0].name, detail: `總分 ${ranked[0].score.toLocaleString()}` },
-            { badge: '🥈 雀聖亞軍', name: ranked[1].name, detail: `總分 ${ranked[1].score.toLocaleString()}` },
-            { badge: '🥉 雀俠季軍', name: ranked[2].name, detail: `總分 ${ranked[2].score.toLocaleString()}` },
-            { badge: '💸 慈善雀王', name: ranked[3].name, detail: `總分 ${ranked[3].score.toLocaleString()}` }
-          ]
-        };
-      }
-    }
-  }
-
-  broadcastState(room);
-}
-
-function advanceTurnTo(room, nextSeat, fromBack = false) {
-  if (room.deck.length <= 14) {
-    handleDrawGame(room);
-    return;
-  }
-  room.turn = nextSeat;
-  room.phase = 'discard';
-  room.pendingClaims = {};
-  room.justDrewFromKong = fromBack;
-  const drawn = drawTileWithFlowers(room, nextSeat, fromBack);
-  if (drawn === null) {
-    handleDrawGame(room);
-    return;
-  }
-  broadcastState(room);
-  scheduleTurnAction(room);
-}
-
-function checkClaimsAfterDiscard(room, discardSeat, tile) {
-  const claims = {};
-  let hasAnyClaim = false;
-
-  for (let offset = 1; offset <= 3; offset++) {
-    const s = (discardSeat + offset) % 4;
-    const hand = room.hands[s];
-    const counts = getCounts(hand);
-    const opt = { tile, ron: false, pon: false, kan: false, chiCombos: [] };
-
-    if (canWin([...hand, tile], room.melds[s])) {
-      const evalRes = evaluateHongKongYaku(room, s, [...hand, tile], room.melds[s], false, { lastTile: room.deck.length <= 14 });
-      if (evalRes.totalFan >= room.minFan) opt.ron = true;
-    }
-    if (counts[tile] >= 2) opt.pon = true;
-    if (counts[tile] >= 3 && room.deck.length > 14) opt.kan = true;
-
-    if (offset === 1 && tile < 27) {
-      const r = tile % 9;
-      if (r >= 2 && counts[tile - 2] > 0 && counts[tile - 1] > 0) opt.chiCombos.push([tile - 2, tile - 1]);
-      if (r >= 1 && r <= 7 && counts[tile - 1] > 0 && counts[tile + 1] > 0) opt.chiCombos.push([tile - 1, tile + 1]);
-      if (r <= 6 && counts[tile + 1] > 0 && counts[tile + 2] > 0) opt.chiCombos.push([tile + 1, tile + 2]);
-    }
-
-    if (opt.ron || opt.pon || opt.kan || opt.chiCombos.length > 0) {
-      claims[s] = opt;
-      hasAnyClaim = true;
-    }
-  }
-
-  if (!hasAnyClaim) {
-    advanceTurnTo(room, (discardSeat + 1) % 4, false);
-    return;
-  }
-
-  room.phase = 'claim';
-  room.pendingClaims = claims;
-  room.claimDecisions = {};
-
-  Object.keys(claims).forEach(seatStr => {
-    const s = Number(seatStr);
-    const seatObj = room.seats[s];
-    const opt = claims[s];
-    if (!seatObj.isAi && !seatObj.isAuto && seatObj.autoWin && opt.ron) {
-      room.claimDecisions[s] = { action: 'ron' };
-    } else if (seatObj.isAi || seatObj.isAuto) {
-      if (opt.ron) room.claimDecisions[s] = { action: 'ron' };
-      else if (opt.kan && Math.random() < 0.7) room.claimDecisions[s] = { action: 'minkan' };
-      else if (opt.pon && Math.random() < 0.65) room.claimDecisions[s] = { action: 'pon' };
-      else if (opt.chiCombos.length > 0 && Math.random() < 0.45) room.claimDecisions[s] = { action: 'chi', combo: opt.chiCombos[0] };
-      else room.claimDecisions[s] = { action: 'pass' };
-    }
-  });
-
-  if (Object.keys(room.claimDecisions).length === Object.keys(claims).length) {
-    resolveAllClaims(room);
-    return;
-  }
-
-  room.deadline = Date.now() + 10000;
-  broadcastState(room);
-  if (room.timer) clearTimeout(room.timer);
-  room.timer = setTimeout(() => {
-    Object.keys(room.pendingClaims).forEach(s => {
-      if (!room.claimDecisions[s]) room.claimDecisions[s] = { action: 'pass' };
-    });
-    resolveAllClaims(room);
-  }, 10200);
-}
-
-function resolveAllClaims(room) {
-  if (room.timer) clearTimeout(room.timer);
-  const { seat: discardSeat, tile } = room.lastDiscard;
-  const decisions = room.claimDecisions || {};
-
-  for (let offset = 1; offset <= 3; offset++) {
-    const s = (discardSeat + offset) % 4;
-    if (decisions[s]?.action === 'ron') {
-      room.rivers[discardSeat].pop();
-      finishWin(room, s, discardSeat, tile, false);
-      return;
-    }
-  }
-
-  for (let offset = 1; offset <= 3; offset++) {
-    const s = (discardSeat + offset) % 4;
-    const act = decisions[s]?.action;
-    if (act === 'pon' || act === 'minkan') {
-      room.rivers[discardSeat].pop();
-      const need = act === 'minkan' ? 3 : 2;
-      for (let k = 0; k < need; k++) {
-        const idx = room.hands[s].indexOf(tile);
-        if (idx >= 0) room.hands[s].splice(idx, 1);
-      }
-      room.melds[s].push({
-        type: act === 'minkan' ? 'kan' : 'pon',
-        tiles: act === 'minkan' ? [tile, tile, tile, tile] : [tile, tile, tile]
-      });
-      const label = act === 'minkan' ? '槓' : '碰';
-      addLog(room, `⚡ ${room.seats[s].name} ${label}了【${TILE_NAMES[tile]}】`);
-      voiceBroadcast(room, label);
-      if (act === 'minkan') {
-        advanceTurnTo(room, s, true);
-      } else {
-        room.turn = s;
-        room.phase = 'discard';
-        room.pendingClaims = {};
-        broadcastState(room);
-        scheduleTurnAction(room);
-      }
-      return;
-    }
-  }
-
-  const nextSeat = (discardSeat + 1) % 4;
-  if (decisions[nextSeat]?.action === 'chi') {
-    const combo = decisions[nextSeat].combo;
-    if (combo && combo.length === 2) {
-      room.rivers[discardSeat].pop();
-      combo.forEach(t => {
-        const idx = room.hands[nextSeat].indexOf(t);
-        if (idx >= 0) room.hands[nextSeat].splice(idx, 1);
-      });
-      const sorted = [...combo, tile].sort((a, b) => a - b);
-      room.melds[nextSeat].push({ type: 'chi', tiles: sorted });
-      addLog(room, `⚡ ${room.seats[nextSeat].name} 吃了【${TILE_NAMES[tile]}】`);
-      voiceBroadcast(room, '吃');
-      room.turn = nextSeat;
-      room.phase = 'discard';
-      room.pendingClaims = {};
-      broadcastState(room);
-      scheduleTurnAction(room);
-      return;
-    }
-  }
-
-  advanceTurnTo(room, nextSeat, false);
-}
-
-function chooseAiDiscardIndex(room, seat) {
-  const hand = room.hands[seat];
-  const counts = getCounts(hand);
+function chooseSmartDiscard(room, seatIdx) {
+  const hand = room.hands[seatIdx];
+  const c = getCounts(hand);
   let bestIdx = hand.length - 1;
-  let lowestScore = 9999;
+  let bestScore = -999;
 
   hand.forEach((t, idx) => {
     let score = 0;
-    if (counts[t] >= 3) score += 80;
-    else if (counts[t] === 2) score += 45;
-    if (t < 27) {
-      const r = t % 9;
-      if (r > 0 && counts[t - 1] > 0) score += 30;
-      if (r < 8 && counts[t + 1] > 0) score += 30;
-      if (r > 1 && counts[t - 2] > 0) score += 12;
-      if (r < 7 && counts[t + 2] > 0) score += 12;
-      if (r === 0 || r === 8) score -= 5;
+    if (t >= 27) {
+      score += c[t] === 1 ? 80 : c[t] === 2 ? 15 : -50;
     } else {
-      if (counts[t] === 1) score -= 15;
+      const rank = t % 9;
+      const hasSame = c[t] > 1;
+      const hasAdj1 = (rank > 0 && c[t - 1] > 0) || (rank < 8 && c[t + 1] > 0);
+      const hasAdj2 = (rank > 1 && c[t - 2] > 0) || (rank < 7 && c[t + 2] > 0);
+      if (!hasSame && !hasAdj1 && !hasAdj2) score += (rank === 0 || rank === 8) ? 65 : 45;
+      else if (!hasSame && !hasAdj1 && hasAdj2) score += 20;
+      else score -= 30;
     }
-    if (score < lowestScore) {
-      lowestScore = score;
-      bestIdx = idx;
-    }
+    if (score > bestScore) { bestScore = score; bestIdx = idx; }
   });
   return bestIdx;
 }
 
-function performDiscard(room, seat, index) {
-  if (room.phase !== 'discard' || room.turn !== seat) return;
-  const hand = room.hands[seat];
-  if (index < 0 || index >= hand.length) index = hand.length - 1;
-  const [tile] = hand.splice(index, 1);
-  sortHand(hand);
-  room.rivers[seat].push(tile);
-  room.lastDiscard = { seat, tile };
-  room.justDrewFromKong = false;
+function scheduleTurn(room) {
+  clearTimers(room);
+  if (room.phase === 'discard') {
+    const seatIdx = room.turn;
+    const seat = room.seats[seatIdx];
+    const isAuto = !seat || seat.isAi || seat.isAuto;
+    room.deadline = Date.now() + (isAuto ? 1100 : 20000);
 
-  addLog(room, `🀄 ${room.seats[seat].name} 打出【${TILE_NAMES[tile]}】`);
-  voiceBroadcast(room, TILE_NAMES[tile]);
-  checkClaimsAfterDiscard(room, seat, tile);
-}
-
-function scheduleTurnAction(room) {
-  if (room.timer) clearTimeout(room.timer);
-  if (room.phase !== 'discard') return;
-  const seat = room.turn;
-  const seatObj = room.seats[seat];
-  if (!seatObj) return;
-
-  const canTsumo = canWin(room.hands[seat], room.melds[seat]) &&
-    evaluateHongKongYaku(room, seat, room.hands[seat], room.melds[seat], true, { kongBloom: room.justDrewFromKong }).totalFan >= room.minFan;
-
-  if ((seatObj.isAi || seatObj.isAuto || seatObj.autoWin) && canTsumo) {
-    room.timer = setTimeout(() => finishWin(room, seat, -1, room.hands[seat][room.hands[seat].length - 1], true, { kongBloom: room.justDrewFromKong }), 600);
-    return;
-  }
-
-  if (seatObj.isAi || seatObj.isAuto) {
-    room.deadline = 0;
-    room.timer = setTimeout(() => {
-      const idx = chooseAiDiscardIndex(room, seat);
-      performDiscard(room, seat, idx);
-    }, seatObj.isAi ? 950 : 750);
-  } else {
-    room.deadline = Date.now() + 18000;
-    broadcastState(room);
-    room.timer = setTimeout(() => {
-      performDiscard(room, seat, room.hands[seat].length - 1);
-    }, 18200);
-  }
-}
-
-io.on('connection', (socket) => {
-  socket.emit('room_list_update', []);
-  broadcastRoomList();
-
-  socket.on('get_room_list', () => broadcastRoomList());
-
-  socket.on('join_room', ({ roomId, password = '', isPrivate = false, playerId, playerName, avatarId, targetSeat = -1, asSpectator = false }) => {
-    if (!/^\d{6}$/.test(roomId)) {
-      socket.emit('error_msg', '房號必須為 6 位數字');
-      return;
+    if (isAuto) {
+      room.aiTimer = setTimeout(() => {
+        if (room.phase !== 'discard' || room.turn !== seatIdx) return;
+        const canTsumo = checkCanWin(room.hands[seatIdx], room.melds[seatIdx].length) &&
+          calculateHongKongFan(room, seatIdx, room.hands[seatIdx], true).totalFan >= room.minFan;
+        if (canTsumo) return handleTsumoWin(room, seatIdx);
+        executeDiscard(room, seatIdx, chooseSmartDiscard(room, seatIdx));
+      }, 900);
+    } else {
+      const canTsumo = checkCanWin(room.hands[seatIdx], room.melds[seatIdx].length) &&
+        calculateHongKongFan(room, seatIdx, room.hands[seatIdx], true).totalFan >= room.minFan;
+      if (canTsumo && seat.autoWin) {
+        room.aiTimer = setTimeout(() => handleTsumoWin(room, seatIdx), 400);
+        return;
+      }
+      room.turnTimer = setTimeout(() => {
+        if (room.phase === 'discard' && room.turn === seatIdx) {
+          executeDiscard(room, seatIdx, room.hands[seatIdx].length - 1);
+        }
+      }, 20000);
     }
+  } else if (room.phase === 'claim' && room.pendingClaims) {
+    room.deadline = Date.now() + 10000;
+    for (let s = 0; s < 4; s++) {
+      const opt = room.pendingClaims.options[s];
+      if (!opt) continue;
+      const seat = room.seats[s];
+      if (!seat || seat.isAi || seat.isAuto) {
+        if (opt.ron) room.pendingClaims.responses[s] = { action: 'ron' };
+        else if (opt.pon && (!seat || seat.isAi)) room.pendingClaims.responses[s] = { action: 'pon' };
+        else room.pendingClaims.responses[s] = { action: 'pass' };
+      } else if (opt.ron && seat.autoWin) {
+        room.pendingClaims.responses[s] = { action: 'ron' };
+      }
+    }
+    if (checkAllClaimsResolved(room)) return;
+
+    room.turnTimer = setTimeout(() => {
+      if (room.phase !== 'claim' || !room.pendingClaims) return;
+      for (let s = 0; s < 4; s++) {
+        if (room.pendingClaims.options[s] && !room.pendingClaims.responses[s]) {
+          room.pendingClaims.responses[s] = { action: 'pass' };
+        }
+      }
+      checkAllClaimsResolved(room);
+    }, 10000);
+  }
+}
+
+function executeDiscard(room, seatIdx, handIdx) {
+  if (room.phase !== 'discard' || room.turn !== seatIdx) return;
+  const hand = room.hands[seatIdx];
+  if (handIdx < 0 || handIdx >= hand.length) handIdx = hand.length - 1;
+  const tile = hand.splice(handIdx, 1)[0];
+  sortHand(hand);
+  room.rivers[seatIdx].push(tile);
+  room.lastDiscard = { seat: seatIdx, tile };
+
+  io.to(room.roomId).emit('voice_announce', { text: TILE_NAMES[tile] });
+
+  const options = [null, null, null, null];
+  let hasAnyOption = false;
+
+  for (let offset = 1; offset <= 3; offset++) {
+    const s = (seatIdx + offset) % 4;
+    const testHand = [...room.hands[s], tile];
+    const canRon = checkCanWin(testHand, room.melds[s].length) &&
+      calculateHongKongFan(room, s, testHand, false).totalFan >= room.minFan;
+    const cnt = room.hands[s].filter(x => x === tile).length;
+    const canPon = cnt >= 2;
+    const canKan = cnt >= 3 && room.wall.length > 0;
+    const chiCombos = offset === 1 ? getChiCombos(room.hands[s], tile) : [];
+
+    if (canRon || canPon || canKan || chiCombos.length > 0) {
+      options[s] = { tile, ron: canRon, pon: canPon, kan: canKan, chiCombos };
+      hasAnyOption = true;
+    }
+  }
+
+  if (hasAnyOption) {
+    room.phase = 'claim';
+    room.pendingClaims = { fromSeat: seatIdx, tile, options, responses: {} };
+    scheduleTurn(room);
+    broadcastState(room);
+  } else {
+    advanceToNextDraw(room, (seatIdx + 1) % 4);
+  }
+}
+
+function checkAllClaimsResolved(room) {
+  const pc = room.pendingClaims;
+  if (!pc) return false;
+  for (let s = 0; s < 4; s++) {
+    if (pc.options[s] && !pc.responses[s]) return false;
+  }
+
+  // 1. 截胡優先（依逆時針順序）
+  for (let offset = 1; offset <= 3; offset++) {
+    const s = (pc.fromSeat + offset) % 4;
+    if (pc.responses[s]?.action === 'ron') {
+      handleRonWin(room, s, pc.fromSeat, pc.tile);
+      return true;
+    }
+  }
+
+  // 2. 碰 / 明槓優先
+  for (let offset = 1; offset <= 3; offset++) {
+    const s = (pc.fromSeat + offset) % 4;
+    const act = pc.responses[s]?.action;
+    if (act === 'pon' || act === 'minkan') {
+      room.rivers[pc.fromSeat].pop();
+      const removeCnt = act === 'minkan' ? 3 : 2;
+      for (let k = 0; k < removeCnt; k++) room.hands[s].splice(room.hands[s].indexOf(pc.tile), 1);
+      const meldTiles = Array(removeCnt + 1).fill(pc.tile);
+      room.melds[s].push({ type: act === 'minkan' ? 'kan' : 'pon', baseTile: pc.tile, tiles: meldTiles, realTiles: meldTiles });
+      room.pendingClaims = null;
+      room.phase = 'discard';
+      room.turn = s;
+      const actorName = room.seats[s]?.name || `${WINDS[s]}位`;
+      io.to(room.roomId).emit('voice_announce', { text: act === 'minkan' ? '槓' : '碰' });
+      addLog(room, `${actorName} ${act === 'minkan' ? '明槓' : '碰'}了【${TILE_NAMES[pc.tile]}】`);
+      if (act === 'minkan' && drawTileForSeat(room, s, false) === null) return handleDrawGame(room);
+      scheduleTurn(room);
+      broadcastState(room);
+      return true;
+    }
+  }
+
+  // 3. 上家吃牌
+  const nextSeat = (pc.fromSeat + 1) % 4;
+  if (pc.responses[nextSeat]?.action === 'chi') {
+    const combo = pc.responses[nextSeat].combo;
+    room.rivers[pc.fromSeat].pop();
+    combo.forEach(t => room.hands[nextSeat].splice(room.hands[nextSeat].indexOf(t), 1));
+    const meldTiles = [...combo, pc.tile].sort((a, b) => a - b);
+    room.melds[nextSeat].push({ type: 'chi', baseTile: meldTiles[0], tiles: meldTiles, realTiles: meldTiles });
+    room.pendingClaims = null;
+    room.phase = 'discard';
+    room.turn = nextSeat;
+    const actorName = room.seats[nextSeat]?.name || `${WINDS[nextSeat]}位`;
+    io.to(room.roomId).emit('voice_announce', { text: '吃' });
+    addLog(room, `${actorName} 吃了【${TILE_NAMES[pc.tile]}】`);
+    scheduleTurn(room);
+    broadcastState(room);
+    return true;
+  }
+
+  room.pendingClaims = null;
+  advanceToNextDraw(room, nextSeat);
+  return true;
+}
+
+function advanceToNextDraw(room, nextSeat) {
+  if (room.wall.length === 0) return handleDrawGame(room);
+  room.phase = 'discard';
+  room.turn = nextSeat;
+  if (drawTileForSeat(room, nextSeat, false) === null) return handleDrawGame(room);
+  scheduleTurn(room);
+  broadcastState(room);
+}
+
+function handleTsumoWin(room, winnerSeat) {
+  clearTimers(room);
+  const standing = [...room.hands[winnerSeat]];
+  const winTile = standing.pop();
+  const { totalFan, yaku } = calculateHongKongFan(room, winnerSeat, [...standing, winTile], true);
+  const eachPay = Math.round(getFanBasePoints(totalFan, room.scoringMode) / 2);
+
+  for (let s = 0; s < 4; s++) {
+    room.scores[s] += s === winnerSeat ? eachPay * 3 : -eachPay;
+  }
+
+  room.stats[winnerSeat].wins++;
+  room.stats[winnerSeat].tsumo++;
+  room.stats[winnerSeat].maxFan = Math.max(room.stats[winnerSeat].maxFan, totalFan);
+
+  const winnerName = room.seats[winnerSeat]?.name || `${WINDS[winnerSeat]}位`;
+  room.phase = 'over';
+  room.result = {
+    headline: `🎉 ${winnerName} 自摸食胡（${totalFan} 番）！`,
+    sub: `三家各付 ${eachPay.toLocaleString()} 點（共收 ${(eachPay * 3).toLocaleString()} 點）`,
+    winnerSeat,
+    winTile,
+    winnerStandingHand: standing,
+    winnerMelds: room.melds[winnerSeat],
+    yaku
+  };
+  io.to(room.roomId).emit('voice_announce', { text: `自摸！${totalFan}番` });
+  addLog(room, room.result.headline);
+  advanceDealerAfterRound(room, winnerSeat === room.dealer);
+  broadcastState(room);
+  broadcastRoomList();
+}
+
+function handleRonWin(room, winnerSeat, loserSeat, winTile) {
+  clearTimers(room);
+  const standing = [...room.hands[winnerSeat]];
+  const { totalFan, yaku } = calculateHongKongFan(room, winnerSeat, [...standing, winTile], false);
+  const payPts = getFanBasePoints(totalFan, room.scoringMode);
+
+  room.scores[winnerSeat] += payPts;
+  room.scores[loserSeat] -= payPts;
+  room.stats[winnerSeat].wins++;
+  room.stats[loserSeat].dealIns++;
+  room.stats[winnerSeat].maxFan = Math.max(room.stats[winnerSeat].maxFan, totalFan);
+
+  const winnerName = room.seats[winnerSeat]?.name || `${WINDS[winnerSeat]}位`;
+  const loserName = room.seats[loserSeat]?.name || `${WINDS[loserSeat]}位`;
+  room.phase = 'over';
+  room.result = {
+    headline: `🔥 ${winnerName} 食胡（${totalFan} 番）！`,
+    sub: `${loserName} 出銃包賠 ${payPts.toLocaleString()} 點`,
+    winnerSeat,
+    winTile,
+    winnerStandingHand: standing,
+    winnerMelds: room.melds[winnerSeat],
+    yaku
+  };
+  io.to(room.roomId).emit('voice_announce', { text: `食胡！${totalFan}番` });
+  addLog(room, room.result.headline);
+  advanceDealerAfterRound(room, winnerSeat === room.dealer);
+  broadcastState(room);
+  broadcastRoomList();
+}
+
+function handleDrawGame(room) {
+  clearTimers(room);
+  room.phase = 'over';
+  room.result = {
+    headline: '🌊 海底流局（和局）',
+    sub: '牌山已摸完，莊家連莊繼續下一局',
+    yaku: []
+  };
+  io.to(room.roomId).emit('voice_announce', { text: '流局' });
+  addLog(room, '🌊 本局海底流局，莊家連莊');
+  room.honba++;
+  broadcastState(room);
+  broadcastRoomList();
+}
+
+function advanceDealerAfterRound(room, dealerWon) {
+  if (dealerWon) {
+    room.honba++;
+  } else {
+    room.honba = 0;
+    room.dealer = (room.dealer + 1) % 4;
+    if (room.dealer === 0) room.roundWind = (room.roundWind + 1) % 4;
+  }
+}
+
+function seatPlayerIntoSlot(room, seatIdx, playerObj) {
+  const oldSeat = room.seats[seatIdx];
+  const hasHostAlready = room.seats.some((s, i) => i !== seatIdx && s && !s.isAi && s.isHost);
+
+  room.seats[seatIdx] = {
+    playerId: playerObj.playerId,
+    socketId: playerObj.socketId,
+    name: playerObj.name,
+    avatarId: playerObj.avatarId || oldSeat?.avatarId || 'uncle_three',
+    isAi: false,
+    isHost: oldSeat ? oldSeat.isHost : !hasHostAlready,
+    isAuto: false,
+    autoWin: false,
+    micOn: false,
+    camOn: false
+  };
+
+  room.spectators = room.spectators.filter(sp => sp.playerId !== playerObj.playerId);
+  room.waitingList = room.waitingList.filter(w => w.playerId !== playerObj.playerId);
+  addLog(room, `👋 ${playerObj.name} 入座【${WINDS[seatIdx]}】位`);
+  if (room.phase === 'discard' && room.turn === seatIdx) scheduleTurn(room);
+}
+
+// ==================== 5. Socket.IO 即時連線、等候室與 WebRTC 信令 ====================
+io.on('connection', (socket) => {
+  socket.emit('room_list_update', getPublicRoomList());
+
+  socket.on('get_room_list', () => socket.emit('room_list_update', getPublicRoomList()));
+
+  socket.on('join_room', ({ roomId, password, isPrivate, playerId, playerName, avatarId, asSpectator, requestWait }) => {
+    if (!/^\d{6}$/.test(roomId)) return socket.emit('error_msg', '房號必須為 6 位數字');
+
     let room = rooms.get(roomId);
     if (!room) {
-      room = createRoom(roomId, password, isPrivate);
-      room.hostPlayerId = playerId;
+      room = createRoom(roomId, password || '', Boolean(isPrivate));
       rooms.set(roomId, room);
-    } else if (room.password && room.password !== password) {
-      socket.emit('error_msg', '房間密碼錯誤！');
-      return;
+    } else if (room.password && room.password !== (password || '')) {
+      return socket.emit('error_msg', '房間密碼錯誤！');
     }
 
     socket.join(roomId);
-    socket.data = { roomId, playerId };
+    socket.roomId = roomId;
+    socket.playerId = playerId;
 
-    if (asSpectator) {
+    if (asSpectator || requestWait) {
       room.spectators = room.spectators.filter(sp => sp.playerId !== playerId);
-      room.spectators.push({ playerId, name: playerName, socketId: socket.id });
-      addLog(room, `👀 ${playerName} 進入旁觀席觀戰`);
+      room.spectators.push({ playerId, socketId: socket.id, name: playerName, avatarId });
+      if (requestWait) {
+        room.waitingList = room.waitingList.filter(w => w.playerId !== playerId);
+        room.waitingList.push({ playerId, socketId: socket.id, name: playerName, avatarId });
+        addLog(room, `🔔 ${playerName} 正在等候室排隊等待入座`);
+      }
       broadcastState(room);
-      broadcastRoomList();
-      return;
+      return broadcastRoomList();
     }
 
-    let seatIdx = room.seats.findIndex(s => s && !s.isAi && s.playerId === playerId);
-    if (seatIdx >= 0) {
-      room.seats[seatIdx].socketId = socket.id;
-      room.seats[seatIdx].name = playerName;
-      room.seats[seatIdx].avatarId = avatarId;
-      broadcastState(room);
-      socket.to(roomId).emit('rtc_peer_ready', { playerId });
-      return;
-    }
-
-    if (room.phase === 'lobby') {
+    let seatIdx = room.seats.findIndex(s => s && s.playerId === playerId);
+    if (seatIdx === -1) {
       seatIdx = room.seats.findIndex(s => s === null);
-      if (seatIdx === -1) {
-        socket.emit('room_full_spectate');
-        return;
+      if (seatIdx === -1) seatIdx = room.seats.findIndex(s => s && s.isAi);
+    }
+
+    // 4個座位皆為真人已滿：自動進入等候室並通知房主
+    if (seatIdx === -1) {
+      room.spectators = room.spectators.filter(sp => sp.playerId !== playerId);
+      room.spectators.push({ playerId, socketId: socket.id, name: playerName, avatarId });
+      room.waitingList = room.waitingList.filter(w => w.playerId !== playerId);
+      room.waitingList.push({ playerId, socketId: socket.id, name: playerName, avatarId });
+      addLog(room, `🔔 牌桌已滿，${playerName} 已進入等候室等待房主安排`);
+      broadcastState(room);
+      return broadcastRoomList();
+    }
+
+    seatPlayerIntoSlot(room, seatIdx, { playerId, socketId: socket.id, name: playerName, avatarId });
+    broadcastState(room);
+    broadcastRoomList();
+  });
+
+  socket.on('request_seat_wait', ({ playerName, avatarId } = {}) => {
+    const room = rooms.get(socket.roomId);
+    if (!room || room.seats.some(s => s && s.playerId === socket.playerId)) return;
+    if (room.waitingList.some(w => w.playerId === socket.playerId)) return;
+
+    const sp = room.spectators.find(x => x.playerId === socket.playerId);
+    const name = playerName || sp?.name || '雀友';
+    room.waitingList.push({ playerId: socket.playerId, socketId: socket.id, name, avatarId: avatarId || sp?.avatarId || 'uncle_three' });
+    addLog(room, `🙋 ${name} 舉手申請入座，等待房主確認`);
+    broadcastState(room);
+    broadcastRoomList();
+  });
+
+  socket.on('approve_waiting_player', ({ targetPlayerId }) => {
+    const room = rooms.get(socket.roomId);
+    if (!room) return;
+    const mySeat = room.seats.findIndex(s => s && s.socketId === socket.id);
+    if (mySeat === -1 || !room.seats[mySeat].isHost) return socket.emit('error_msg', '只有房主可以允許入座！');
+
+    const waiter = room.waitingList.find(w => w.playerId === targetPlayerId);
+    if (!waiter) return;
+
+    let openSeat = room.seats.findIndex(s => s === null);
+    if (openSeat === -1) openSeat = room.seats.findIndex(s => s && s.isAi);
+    if (openSeat === -1) return socket.emit('error_msg', '目前 4 個座位皆為真人，無法安排入座！');
+
+    seatPlayerIntoSlot(room, openSeat, waiter);
+    io.to(waiter.socketId).emit('rtc_peer_ready', { playerId: waiter.playerId });
+    broadcastState(room);
+    broadcastRoomList();
+  });
+
+  socket.on('dismiss_waiting_player', ({ targetPlayerId }) => {
+    const room = rooms.get(socket.roomId);
+    if (!room) return;
+    const mySeat = room.seats.findIndex(s => s && s.socketId === socket.id);
+    if (mySeat === -1 || !room.seats[mySeat].isHost) return;
+    room.waitingList = room.waitingList.filter(w => w.playerId !== targetPlayerId);
+    broadcastState(room);
+    broadcastRoomList();
+  });
+
+  socket.on('fill_ai_and_start', ({ minFan, maxFan, scoringMode } = {}) => {
+    const room = rooms.get(socket.roomId);
+    if (!room) return;
+    const mySeat = room.seats.findIndex(s => s && s.socketId === socket.id);
+    if (mySeat === -1 || !room.seats[mySeat].isHost) return socket.emit('error_msg', '只有房主可以開局！');
+
+    if (typeof minFan === 'number') room.minFan = minFan;
+    if (typeof maxFan === 'number') room.maxFan = maxFan;
+    if (scoringMode) room.scoringMode = scoringMode;
+
+    const usedAvatars = new Set(room.seats.filter(Boolean).map(s => s.avatarId));
+    const availablePool = AVATAR_POOL.filter(a => !usedAvatars.has(a.id));
+
+    for (let i = 0; i < 4; i++) {
+      if (!room.seats[i]) {
+        const pick = availablePool.length > 0
+          ? availablePool.splice(Math.floor(Math.random() * availablePool.length), 1)[0]
+          : AVATAR_POOL[i % AVATAR_POOL.length];
+        room.seats[i] = {
+          playerId: `ai_bot_${i}_${Date.now()}`,
+          socketId: null,
+          name: pick.name,
+          avatarId: pick.id,
+          isAi: true,
+          isHost: false,
+          isAuto: true,
+          autoWin: true,
+          micOn: false,
+          camOn: false
+        };
       }
-      room.seats[seatIdx] = { playerId, name: playerName, avatarId, socketId: socket.id, isAi: false, isAuto: false, autoWin: false, micOn: false, camOn: false };
-      addLog(room, `👋 ${playerName} 入座【${WINDS[seatIdx]}】位`);
+    }
+    startNewHand(room);
+  });
+
+  socket.on('kick_ai', ({ targetSeat } = {}) => {
+    const room = rooms.get(socket.roomId);
+    if (!room) return;
+    const mySeat = room.seats.findIndex(s => s && s.socketId === socket.id);
+    if (mySeat === -1 || !room.seats[mySeat].isHost) return socket.emit('error_msg', '只有房主可以踢出 AI！');
+
+    const kicked = [];
+    if (typeof targetSeat === 'number' && room.seats[targetSeat]?.isAi) {
+      kicked.push(room.seats[targetSeat].name);
+      room.seats[targetSeat] = null;
+    } else {
+      for (let i = 0; i < 4; i++) {
+        if (room.seats[i]?.isAi) {
+          kicked.push(room.seats[i].name);
+          room.seats[i] = null;
+        }
+      }
+    }
+    if (kicked.length > 0) {
+      addLog(room, `🚫 房主移除了 ${kicked.join('、')}`);
       broadcastState(room);
       broadcastRoomList();
-      socket.to(roomId).emit('rtc_peer_ready', { playerId });
-      return;
     }
-
-    const aiSeats = [];
-    room.seats.forEach((s, idx) => {
-      if (s && s.isAi) {
-        aiSeats.push({ seat: idx, wind: WINDS[(idx - room.dealer + 4) % 4], name: s.name, avatarId: s.avatarId, score: room.scores[idx] });
-      }
-    });
-
-    if (aiSeats.length === 0) {
-      socket.emit('room_full_spectate');
-      return;
-    }
-
-    if (targetSeat >= 0 && room.seats[targetSeat]?.isAi) {
-      room.seats[targetSeat] = { playerId, name: playerName, avatarId, socketId: socket.id, isAi: false, isAuto: false, autoWin: false, micOn: false, camOn: false };
-      addLog(room, `🔄 ${playerName} 接管了【${WINDS[targetSeat]}】位！`);
-      broadcastState(room);
-      broadcastRoomList();
-      socket.to(roomId).emit('rtc_peer_ready', { playerId });
-      return;
-    }
-
-    socket.emit('select_ai_seat', {
-      roomId,
-      roundText: `${WINDS[room.roundWind]}圈${WINDS[room.dealer]}局`,
-      aiSeats
-    });
-  });
-
-  // ==================== WebRTC 語音與視訊信令轉發 ====================
-  socket.on('rtc_media_status', ({ micOn, camOn }) => {
-    const room = rooms.get(socket.data?.roomId);
-    if (!room) return;
-    const seat = room.seats.findIndex(s => s && !s.isAi && s.playerId === socket.data.playerId);
-    if (seat >= 0) {
-      room.seats[seat].micOn = Boolean(micOn);
-      room.seats[seat].camOn = Boolean(camOn);
-      broadcastState(room);
-    }
-  });
-
-  socket.on('rtc_signal', ({ targetPlayerId, signal }) => {
-    const room = rooms.get(socket.data?.roomId);
-    if (!room) return;
-    const fromPlayerId = socket.data.playerId;
-    const targetSeat = room.seats.find(s => s && !s.isAi && s.playerId === targetPlayerId);
-    const targetSpec = room.spectators.find(sp => sp.playerId === targetPlayerId);
-    const destSocketId = targetSeat?.socketId || targetSpec?.socketId;
-    if (destSocketId) {
-      io.to(destSocketId).emit('rtc_signal', { fromPlayerId, signal });
-    }
-  });
-
-  socket.on('rtc_request_peers', () => {
-    const room = rooms.get(socket.data?.roomId);
-    if (!room) return;
-    const fromPlayerId = socket.data.playerId;
-    socket.to(room.roomId).emit('rtc_peer_ready', { playerId: fromPlayerId });
   });
 
   socket.on('update_rules', ({ minFan, maxFan, scoringMode }) => {
-    const room = rooms.get(socket.data?.roomId);
-    if (!room || room.hostPlayerId !== socket.data?.playerId) return;
-    room.minFan = Number(minFan);
-    room.maxFan = Number(maxFan);
+    const room = rooms.get(socket.roomId);
+    if (!room) return;
+    const mySeat = room.seats.findIndex(s => s && s.socketId === socket.id);
+    if (mySeat === -1 || !room.seats[mySeat].isHost) return;
+    room.minFan = minFan;
+    room.maxFan = maxFan;
     room.scoringMode = scoringMode;
     broadcastState(room);
   });
 
-  socket.on('fill_ai_and_start', ({ minFan, maxFan, scoringMode }) => {
-    const room = rooms.get(socket.data?.roomId);
-    if (!room || room.hostPlayerId !== socket.data?.playerId) return;
-    if (minFan !== undefined) room.minFan = Number(minFan);
-    if (maxFan !== undefined) room.maxFan = Number(maxFan);
-    if (scoringMode) room.scoringMode = scoringMode;
-
-    const usedNames = new Set(room.seats.filter(Boolean).map(s => s.name));
-    let aiIdx = 0;
-    for (let s = 0; s < 4; s++) {
-      if (!room.seats[s]) {
-        while (usedNames.has(AI_PROFILES[aiIdx % AI_PROFILES.length].name)) aiIdx++;
-        const prof = AI_PROFILES[aiIdx % AI_PROFILES.length];
-        usedNames.add(prof.name);
-        room.seats[s] = { playerId: `ai_${s}`, name: prof.name, avatarId: prof.avatarId, isAi: true };
-        aiIdx++;
-      }
-    }
-    startNewRound(room);
-    broadcastRoomList();
-  });
-
   socket.on('discard_tile', ({ index }) => {
-    const room = rooms.get(socket.data?.roomId);
+    const room = rooms.get(socket.roomId);
     if (!room) return;
-    const seat = room.seats.findIndex(s => s && !s.isAi && s.playerId === socket.data.playerId);
-    if (seat >= 0) performDiscard(room, seat, index);
+    const mySeat = room.seats.findIndex(s => s && s.socketId === socket.id);
+    if (mySeat !== -1) executeDiscard(room, mySeat, index);
   });
 
   socket.on('declare_tsumo', () => {
-    const room = rooms.get(socket.data?.roomId);
-    if (!room || room.phase !== 'discard') return;
-    const seat = room.seats.findIndex(s => s && !s.isAi && s.playerId === socket.data.playerId);
-    if (seat !== room.turn) return;
-    if (canWin(room.hands[seat], room.melds[seat])) {
-      const winTile = room.hands[seat][room.hands[seat].length - 1];
-      finishWin(room, seat, -1, winTile, true, { kongBloom: room.justDrewFromKong });
+    const room = rooms.get(socket.roomId);
+    if (!room) return;
+    const mySeat = room.seats.findIndex(s => s && s.socketId === socket.id);
+    if (mySeat === room.turn && room.phase === 'discard' && checkCanWin(room.hands[mySeat], room.melds[mySeat].length)) {
+      handleTsumoWin(room, mySeat);
     }
   });
 
   socket.on('declare_self_kan', ({ type, tile }) => {
-    const room = rooms.get(socket.data?.roomId);
+    const room = rooms.get(socket.roomId);
     if (!room || room.phase !== 'discard') return;
-    const seat = room.seats.findIndex(s => s && !s.isAi && s.playerId === socket.data.playerId);
-    if (seat !== room.turn) return;
+    const mySeat = room.seats.findIndex(s => s && s.socketId === socket.id);
+    if (mySeat !== room.turn || room.wall.length === 0) return;
 
-    if (type === 'ankan') {
-      let removed = 0;
-      room.hands[seat] = room.hands[seat].filter(t => {
-        if (t === tile && removed < 4) { removed++; return false; }
-        return true;
-      });
-      if (removed === 4) {
-        room.melds[seat].push({ type: 'ankan', tiles: [-1, tile, tile, -1] });
-        addLog(room, `🀄 ${room.seats[seat].name} 暗槓了【${TILE_NAMES[tile]}】`);
-        voiceBroadcast(room, '暗槓');
-        advanceTurnTo(room, seat, true);
-      }
+    if (type === 'ankan' && room.hands[mySeat].filter(x => x === tile).length === 4) {
+      for (let k = 0; k < 4; k++) room.hands[mySeat].splice(room.hands[mySeat].indexOf(tile), 1);
+      room.melds[mySeat].push({ type: 'ankan', baseTile: tile, tiles: [-1, -1, -1, tile], realTiles: [tile, tile, tile, tile] });
+      io.to(room.roomId).emit('voice_announce', { text: '暗槓' });
+      if (drawTileForSeat(room, mySeat, false) === null) return handleDrawGame(room);
+      scheduleTurn(room);
+      broadcastState(room);
     } else if (type === 'kakan') {
-      const idx = room.hands[seat].indexOf(tile);
-      const meld = room.melds[seat].find(m => m.type === 'pon' && m.tiles[0] === tile);
-      if (idx >= 0 && meld) {
-        room.hands[seat].splice(idx, 1);
-        meld.type = 'kan';
-        meld.tiles.push(tile);
-        addLog(room, `🀄 ${room.seats[seat].name} 加槓了【${TILE_NAMES[tile]}】`);
-        voiceBroadcast(room, '加槓');
-        advanceTurnTo(room, seat, true);
+      const ponMeld = room.melds[mySeat].find(m => m.type === 'pon' && m.baseTile === tile);
+      const idx = room.hands[mySeat].indexOf(tile);
+      if (ponMeld && idx !== -1) {
+        room.hands[mySeat].splice(idx, 1);
+        ponMeld.type = 'kan';
+        ponMeld.tiles = [tile, tile, tile, tile];
+        ponMeld.realTiles = [tile, tile, tile, tile];
+        io.to(room.roomId).emit('voice_announce', { text: '加槓' });
+        if (drawTileForSeat(room, mySeat, false) === null) return handleDrawGame(room);
+        scheduleTurn(room);
+        broadcastState(room);
       }
     }
   });
 
   socket.on('claim_response', ({ action, combo }) => {
-    const room = rooms.get(socket.data?.roomId);
-    if (!room || room.phase !== 'claim') return;
-    const seat = room.seats.findIndex(s => s && !s.isAi && s.playerId === socket.data.playerId);
-    if (seat < 0 || !room.pendingClaims[seat]) return;
-    room.claimDecisions[seat] = { action, combo };
-    if (Object.keys(room.claimDecisions).length === Object.keys(room.pendingClaims).length) {
-      resolveAllClaims(room);
-    }
+    const room = rooms.get(socket.roomId);
+    if (!room || room.phase !== 'claim' || !room.pendingClaims) return;
+    const mySeat = room.seats.findIndex(s => s && s.socketId === socket.id);
+    if (mySeat === -1 || !room.pendingClaims.options[mySeat]) return;
+    room.pendingClaims.responses[mySeat] = { action, combo };
+    checkAllClaimsResolved(room);
   });
 
-  socket.on('toggle_auto_play', (payload) => {
-    const room = rooms.get(socket.data?.roomId);
+  socket.on('toggle_auto_play', () => {
+    const room = rooms.get(socket.roomId);
     if (!room) return;
-    const seat = room.seats.findIndex(s => s && !s.isAi && s.playerId === socket.data.playerId);
-    if (seat < 0) return;
-    const sObj = room.seats[seat];
-    if (payload && payload.mode) {
-      sObj.isAuto = true;
-      sObj.autoMode = payload.mode;
-    } else {
-      sObj.isAuto = !sObj.isAuto;
-    }
+    const mySeat = room.seats.findIndex(s => s && s.socketId === socket.id);
+    if (mySeat === -1) return;
+    room.seats[mySeat].isAuto = !room.seats[mySeat].isAuto;
+    if (room.phase === 'discard' && room.turn === mySeat) scheduleTurn(room);
     broadcastState(room);
-    if (sObj.isAuto && room.phase === 'discard' && room.turn === seat) scheduleTurnAction(room);
   });
 
   socket.on('toggle_auto_win', () => {
-    const room = rooms.get(socket.data?.roomId);
+    const room = rooms.get(socket.roomId);
     if (!room) return;
-    const seat = room.seats.findIndex(s => s && !s.isAi && s.playerId === socket.data.playerId);
-    if (seat < 0) return;
-    room.seats[seat].autoWin = !room.seats[seat].autoWin;
+    const mySeat = room.seats.findIndex(s => s && s.socketId === socket.id);
+    if (mySeat === -1) return;
+    room.seats[mySeat].autoWin = !room.seats[mySeat].autoWin;
     broadcastState(room);
   });
 
-  socket.on('send_chat_bubble', ({ text, targetSeat, throwType }) => {
-    const room = rooms.get(socket.data?.roomId);
-    if (!room) return;
-    const seat = room.seats.findIndex(s => s && !s.isAi && s.playerId === socket.data.playerId);
-    if (throwType) {
-      io.to(room.roomId).emit('throw_prop_fx', { throwType, targetSeat });
+  socket.on('send_chat_bubble', ({ text }) => {
+    const room = rooms.get(socket.roomId);
+    if (!room || !text) return;
+    const mySeat = room.seats.findIndex(s => s && s.socketId === socket.id);
+    if (mySeat === -1) {
+      const sp = room.spectators.find(x => x.socketId === socket.id);
+      if (sp) io.to(room.roomId).emit('spectator_danmaku', { name: sp.name, text: String(text).slice(0, 20) });
       return;
     }
-    if (seat >= 0 && text) {
-      setBubble(room, seat, text.slice(0, 20));
+    room.bubbleSeq++;
+    room.bubbles[mySeat] = { id: room.bubbleSeq, text: String(text).slice(0, 18) };
+    broadcastState(room);
+  });
+
+  // WebRTC 信令轉發
+  socket.on('rtc_request_peers', () => {
+    if (socket.roomId) socket.to(socket.roomId).emit('rtc_peer_ready', { playerId: socket.playerId });
+  });
+
+  socket.on('rtc_signal', ({ targetPlayerId, signal }) => {
+    const room = rooms.get(socket.roomId);
+    if (!room) return;
+    const targetSocketId = room.seats.find(s => s && s.playerId === targetPlayerId)?.socketId
+      || room.spectators.find(sp => sp.playerId === targetPlayerId)?.socketId;
+    if (targetSocketId) io.to(targetSocketId).emit('rtc_signal', { fromPlayerId: socket.playerId, signal });
+  });
+
+  socket.on('rtc_media_status', ({ micOn, camOn }) => {
+    const room = rooms.get(socket.roomId);
+    if (!room) return;
+    const mySeat = room.seats.findIndex(s => s && s.socketId === socket.id);
+    if (mySeat !== -1) {
+      room.seats[mySeat].micOn = Boolean(micOn);
+      room.seats[mySeat].camOn = Boolean(camOn);
       broadcastState(room);
-    } else {
-      const sp = room.spectators.find(x => x.playerId === socket.data.playerId);
-      if (sp && text) {
-        io.to(room.roomId).emit('spectator_danmaku', { name: sp.name, text: text.slice(0, 24) });
-      }
     }
   });
 
-  socket.on('leave_room', () => {
-    const { roomId, playerId } = socket.data || {};
-    const room = rooms.get(roomId);
+  const handleLeave = () => {
+    const room = rooms.get(socket.roomId);
     if (!room) return;
-    socket.leave(roomId);
-    socket.to(roomId).emit('rtc_peer_left', { playerId });
-    room.spectators = room.spectators.filter(sp => sp.playerId !== playerId);
-    const seat = room.seats.findIndex(s => s && !s.isAi && s.playerId === playerId);
-    if (seat >= 0) {
-      if (room.phase === 'lobby') {
-        room.seats[seat] = null;
-      } else {
-        const prof = AI_PROFILES[seat % AI_PROFILES.length];
-        room.seats[seat] = { playerId: `ai_${seat}`, name: `${prof.name}(代打)`, avatarId: prof.avatarId, isAi: true };
-        if (room.phase === 'discard' && room.turn === seat) scheduleTurnAction(room);
+    socket.to(room.roomId).emit('rtc_peer_left', { playerId: socket.playerId });
+    room.spectators = room.spectators.filter(sp => sp.socketId !== socket.id);
+    room.waitingList = room.waitingList.filter(w => w.socketId !== socket.id);
+
+    const mySeat = room.seats.findIndex(s => s && s.socketId === socket.id);
+    if (mySeat !== -1) {
+      const leaving = room.seats[mySeat];
+      room.seats[mySeat] = room.phase === 'lobby' ? null : {
+        ...leaving, socketId: null, isAi: true, isAuto: true, micOn: false, camOn: false, name: `${leaving.name}(代打)`
+      };
+      if (leaving.isHost) {
+        const nextHuman = room.seats.find(s => s && !s.isAi);
+        if (nextHuman) nextHuman.isHost = true;
       }
-      const nextHuman = room.seats.find(s => s && !s.isAi);
-      if (nextHuman) room.hostPlayerId = nextHuman.playerId;
+      if (room.seats.filter(s => s && !s.isAi).length === 0 && room.spectators.length === 0) {
+        clearTimers(room);
+        rooms.delete(room.roomId);
+      } else {
+        if (room.phase === 'discard' && room.turn === mySeat) scheduleTurn(room);
+        broadcastState(room);
+      }
+    } else {
       broadcastState(room);
     }
-    if (!room.seats.some(s => s && !s.isAi) && room.spectators.length === 0) {
-      if (room.timer) clearTimeout(room.timer);
-      rooms.delete(roomId);
-    }
     broadcastRoomList();
-  });
+  };
+
+  socket.on('leave_room', handleLeave);
+  socket.on('disconnect', handleLeave);
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log(`🀄 香港麻將伺服器已啟動：http://localhost:${PORT}`);
-});
+server.listen(PORT, () => console.log(`🀄 香港麻將館已啟動：http://localhost:${PORT}`));
