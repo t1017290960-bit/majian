@@ -17,6 +17,10 @@
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
+input, textarea {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
 html, body {
   margin: 0;
   padding: 0;
@@ -30,7 +34,7 @@ html, body {
 
 .app-shell {
   min-height: 100dvh;
-  padding: max(4px, env(safe-area-inset-top)) 6px max(6px, env(safe-area-inset-bottom));
+  padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
   max-width: 1160px;
   margin: 0 auto;
   display: flex;
@@ -69,24 +73,34 @@ html, body {
 }
 .tile:hover:not(:disabled) { transform: translateY(-7px); }
 .tile.selected {
-  transform: translateY(-15px) scale(1.04);
+  transform: translateY(-14px) scale(1.04);
   border-color: #fde047;
   box-shadow:
     inset 0 1px 0 #fff,
-    0 15px 0 #b89128,
-    0 18px 0 #785c12,
-    0 22px 24px rgba(0, 0, 0, 0.85);
+    0 14px 0 #b89128,
+    0 17px 0 #785c12,
+    0 20px 22px rgba(0, 0, 0, 0.85);
   z-index: 15;
+}
+.tile.dragging-active {
+  transition: none !important;
+  z-index: 60 !important;
+  border-color: #38bdf8;
+  box-shadow: 0 22px 34px rgba(0,0,0,0.9), 0 0 18px rgba(56, 189, 248, 0.75);
+}
+.tile.dragging-ready {
+  border-color: #f43f5e !important;
+  box-shadow: 0 24px 38px rgba(0,0,0,0.95), 0 0 24px rgba(244, 63, 94, 0.95) !important;
 }
 .tile.drawn-gap { margin-left: 10px; }
 .tile.tenpai-hint::after {
   content: '聽';
   position: absolute;
-  top: -8px; right: -4px;
+  top: -7px; right: -3px;
   background: linear-gradient(180deg, #fbbf24, #d97706);
   color: #0f172a;
-  font-size: 10px; font-weight: 900;
-  padding: 1px 5px; border-radius: 99px;
+  font-size: 9px; font-weight: 900;
+  padding: 0 4px; border-radius: 99px;
   border: 1px solid #fef08a;
   box-shadow: 0 2px 5px rgba(0,0,0,0.6);
   z-index: 5;
@@ -107,12 +121,36 @@ html, body {
 }
 .tile svg { width: 100%; height: 100%; display: block; pointer-events: none; }
 
+/* 手機拖牌出牌門檻感應線 */
+.drag-discard-zone {
+  position: fixed;
+  left: 50%;
+  bottom: 145px;
+  transform: translateX(-50%);
+  width: min(88vw, 380px);
+  padding: 8px 14px;
+  border-radius: 14px;
+  border: 2px dashed rgba(251, 191, 36, 0.75);
+  background: rgba(15, 23, 42, 0.86);
+  backdrop-filter: blur(6px);
+  text-align: center;
+  z-index: 75;
+  pointer-events: none;
+  transition: all 0.15s ease;
+}
+.drag-discard-zone.zone-armed {
+  border-color: #fb7185;
+  background: rgba(159, 18, 57, 0.92);
+  box-shadow: 0 0 28px rgba(244, 63, 94, 0.85);
+  transform: translateX(-50%) scale(1.04);
+}
+
 .win-showcase-tile {
   position: relative;
   display: inline-flex;
-  width: 36px;
-  height: 50px;
-  padding: 4.5px 2px 2px;
+  width: 34px;
+  height: 48px;
+  padding: 4px 2px 2px;
   border-radius: 6px;
   background: linear-gradient(180deg, #145338 0%, #257a55 11%, #fcfaf0 18%, #efe9d5 100%);
   border: 1px solid #dfd8c2;
@@ -148,7 +186,7 @@ html, body {
 .mobile-magnifier {
   position: fixed;
   left: 50%;
-  bottom: 185px;
+  bottom: 205px;
   transform: translateX(-50%);
   z-index: 80;
   pointer-events: none;
@@ -162,27 +200,27 @@ html, body {
   to { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 .mag-card {
-  width: 68px;
-  height: 96px;
-  padding: 8px 4px 4px;
-  border-radius: 11px;
+  width: 58px;
+  height: 82px;
+  padding: 6px 3.5px 3.5px;
+  border-radius: 10px;
   background: linear-gradient(180deg, #145338 0%, #257a55 12%, #fcfaf0 18%, #f2eee0 100%);
   border: 2px solid #fde047;
   box-shadow: 0 14px 30px rgba(0,0,0,0.85);
 }
-.mag-card .face { width: 100%; height: 100%; background: #fffefa; border-radius: 6px; }
+.mag-card .face { width: 100%; height: 100%; background: #fffefa; border-radius: 5px; }
 
 /* ==================== 2. 底部固定手牌操作台 ==================== */
 .sticky-hand-dock {
   position: sticky;
-  bottom: max(4px, env(safe-area-inset-bottom));
+  bottom: max(2px, env(safe-area-inset-bottom));
   z-index: 50;
   background: linear-gradient(180deg, rgba(6, 46, 36, 0.96) 0%, rgba(4, 18, 16, 0.99) 100%);
   backdrop-filter: blur(10px);
-  border: 2px solid rgba(245, 158, 11, 0.65);
-  border-radius: 16px;
-  padding: 7px 10px;
-  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.75), 0 10px 25px rgba(0, 0, 0, 0.85);
+  border: 1.5px solid rgba(245, 158, 11, 0.6);
+  border-radius: 14px;
+  padding: 6px 8px;
+  box-shadow: 0 -6px 22px rgba(0, 0, 0, 0.75);
 }
 
 /* ==================== 3. 坐在牌桌旁的卡通虛擬人物 + 視訊融合 ==================== */
@@ -198,66 +236,63 @@ html, body {
   z-index: 8;
 }
 .seated-char-body {
-  width: 82px;
-  height: 86px;
+  width: 78px;
+  height: 82px;
   filter: drop-shadow(0 6px 10px rgba(0,0,0,0.75));
   animation: charBreathe 3.2s ease-in-out infinite;
   transform-origin: bottom center;
 }
 @keyframes charBreathe {
   0%, 100% { transform: translateY(0) scaleY(1); }
-  50% { transform: translateY(-2.5px) scaleY(1.025); }
+  50% { transform: translateY(-2px) scaleY(1.02); }
 }
 
-/* 輪到該玩家出牌時的高亮光環 */
 .seated-char-wrap.is-turn .seated-char-body {
   filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.95)) drop-shadow(0 6px 10px rgba(0,0,0,0.8));
 }
-/* 說話時的綠色聲波光圈 */
 .seated-char-wrap.speaking .seated-char-body {
   filter: drop-shadow(0 0 14px rgba(74, 222, 128, 0.98)) drop-shadow(0 0 4px #22c55e);
 }
-/* 出牌/鳴牌時的動作彈跳 */
 .seated-char-wrap.char-action-pop {
   animation: charActionJump 0.45s cubic-bezier(0.18, 0.89, 0.32, 1.35);
 }
 @keyframes charActionJump {
   0% { transform: scale(1) translateY(0); }
-  40% { transform: scale(1.16) translateY(-8px); }
+  40% { transform: scale(1.15) translateY(-7px); }
   100% { transform: scale(1) translateY(0); }
 }
 
-/* 人物座次名牌（貼在角色胸前桌沿） */
 .char-nameplate {
-  margin-top: -12px;
+  margin-top: -11px;
   background: linear-gradient(180deg, rgba(15, 23, 42, 0.94), rgba(2, 6, 23, 0.98));
   border: 1.5px solid #f59e0b;
-  border-radius: 10px;
-  padding: 2px 8px;
+  border-radius: 9px;
+  padding: 1.5px 7px;
   text-align: center;
   box-shadow: 0 4px 10px rgba(0,0,0,0.8);
   z-index: 10;
-  min-width: 74px;
+  min-width: 70px;
 }
 
-/* 開啟鏡頭時的肩旁視訊畫中畫小窗 */
 .char-video-pip {
   position: absolute;
-  top: -2px;
-  right: -14px;
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
+  top: -6px;
+  right: -52px;
+  width: 80px;
+  height: 80px;
+  border-radius: 15px;
   overflow: hidden;
   border: 2px solid #38bdf8;
   background: #0f172a;
-  box-shadow: 0 6px 14px rgba(0,0,0,0.85);
-  z-index: 15;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.9), 0 0 10px rgba(56, 189, 248, 0.45);
+  z-index: 18;
+  transition: transform 0.2s ease;
 }
+.char-video-pip:hover { transform: scale(1.06); }
 .char-video-pip.video-zoomed {
   position: fixed !important;
   left: 50% !important;
-  top: 42% !important;
+  top: 45% !important;
   right: auto !important;
   transform: translate(-50%, -50%) !important;
   width: 240px !important;
@@ -265,7 +300,7 @@ html, body {
   border-radius: 24px !important;
   border: 3px solid #fbbf24 !important;
   z-index: 95 !important;
-  box-shadow: 0 20px 60px rgba(0,0,0,0.92) !important;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.95) !important;
 }
 .char-video-pip video {
   width: 100%;
@@ -273,11 +308,13 @@ html, body {
   object-fit: cover;
   display: block;
 }
-.char-video-pip video.self-mirror {
-  transform: scaleX(-1);
+.char-video-pip video.self-mirror { transform: scaleX(-1); }
+
+.opp-right .char-video-pip {
+  right: auto;
+  left: -52px;
 }
 
-/* 玩家自家坐在左下角牌桌旁 */
 .self-seated-corner {
   position: absolute;
   left: 10px;
@@ -307,12 +344,12 @@ html, body {
   z-index: 45;
   background: #fffbeb;
   color: #1e293b;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 900;
   padding: 4px 10px;
   border-radius: 12px;
   border: 2px solid #f59e0b;
-  box-shadow: 0 6px 14px rgba(0,0,0,0.6);
+  box-shadow: 0 6px 14px rgba(0,0,0,0.65);
   white-space: nowrap;
   pointer-events: none;
   animation: bubblePop 0.28s cubic-bezier(0.18, 0.89, 0.32, 1.28);
@@ -348,24 +385,25 @@ html, body {
   flex: 1;
   display: flex;
   align-items: stretch;
+  min-height: 0;
 }
 .mahjong-felt {
   position: relative;
   width: 100%;
   max-width: 1120px;
-  min-height: 495px;
+  min-height: 470px;
   margin: 0 auto;
-  border-radius: 26px;
-  border: 8px solid #5e371d;
+  border-radius: 24px;
+  border: 7px solid #5e371d;
   background:
     radial-gradient(ellipse at 50% 50%, rgba(42, 148, 108, 0.38) 0%, rgba(10, 62, 46, 0.88) 78%),
     repeating-linear-gradient(45deg, #136146 0px, #136146 2px, #11583f 2px, #11583f 4px);
-  box-shadow: inset 0 0 0 3px #c58c53, inset 0 0 55px #031f17cc, 0 16px 36px #000000aa;
+  box-shadow: inset 0 0 0 3px #c58c53, inset 0 0 55px #031f17cc, 0 14px 32px #000000aa;
   transform: rotateX(6deg);
   transform-style: preserve-3d;
   display: grid;
-  grid-template-columns: 158px 1fr 158px;
-  grid-template-rows: 116px 1fr 64px;
+  grid-template-columns: 152px 1fr 152px;
+  grid-template-rows: 112px 1fr 60px;
   padding: 6px;
   overflow: visible;
   transition: transform 0.08s ease;
@@ -378,7 +416,7 @@ html, body {
 }
 
 .opp-rack { display: flex; align-items: center; justify-content: center; position: relative; }
-.opp-top { grid-column: 1 / 4; grid-row: 1; flex-direction: column; justify-content: flex-start; margin-top: -14px; }
+.opp-top { grid-column: 1 / 4; grid-row: 1; flex-direction: column; justify-content: flex-start; margin-top: -12px; }
 .opp-left { grid-column: 1; grid-row: 2; flex-direction: row; justify-content: flex-start; align-items: center; padding-left: 2px; gap: 4px; }
 .opp-right { grid-column: 3; grid-row: 2; flex-direction: row-reverse; justify-content: flex-start; align-items: center; padding-right: 2px; gap: 4px; }
 
@@ -444,9 +482,9 @@ html, body {
   grid-row: 2;
   position: relative;
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) 124px minmax(140px, 1fr);
-  grid-template-rows: minmax(76px, auto) 104px minmax(76px, auto);
-  gap: 6px;
+  grid-template-columns: minmax(130px, 1fr) 118px minmax(130px, 1fr);
+  grid-template-rows: minmax(72px, auto) 98px minmax(72px, auto);
+  gap: 5px;
   align-items: center;
   justify-items: center;
   padding: 2px 4px;
@@ -454,14 +492,14 @@ html, body {
 
 .center-compass {
   grid-column: 2; grid-row: 2;
-  width: 122px; height: 102px;
+  width: 116px; height: 96px;
   background: radial-gradient(circle, #0d2e26, #061a15);
-  border: 3px solid #c58c53; border-radius: 16px;
+  border: 3px solid #c58c53; border-radius: 15px;
   box-shadow: 0 6px 18px #000000bb, inset 0 0 14px #000;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   position: relative; z-index: 5;
 }
-.wind-indicator { position: absolute; font-size: 12px; font-weight: 900; padding: 1px 7px; border-radius: 5px; color: #94a3b8; transition: 0.2s; }
+.wind-indicator { position: absolute; font-size: 11px; font-weight: 900; padding: 1px 6px; border-radius: 5px; color: #94a3b8; transition: 0.2s; }
 .wind-indicator.active { background: #f59e0b; color: #0f172a; box-shadow: 0 0 10px #fbbf24; transform: scale(1.12); }
 .wind-top { top: 4px; } .wind-bottom { bottom: 4px; } .wind-left { left: 5px; } .wind-right { right: 5px; }
 
@@ -480,8 +518,8 @@ html, body {
   align-self: end;
   justify-content: center;
   width: 100%;
-  max-width: 265px;
-  min-height: 44px;
+  max-width: 260px;
+  min-height: 42px;
 }
 .rz-bottom {
   grid-column: 1 / 4;
@@ -489,8 +527,8 @@ html, body {
   align-self: start;
   justify-content: center;
   width: 100%;
-  max-width: 265px;
-  min-height: 44px;
+  max-width: 260px;
+  min-height: 42px;
 }
 .rz-left {
   grid-column: 1;
@@ -498,8 +536,8 @@ html, body {
   justify-self: end;
   align-content: center;
   width: 100%;
-  max-width: 196px;
-  min-height: 82px;
+  max-width: 192px;
+  min-height: 78px;
 }
 .rz-right {
   grid-column: 3;
@@ -507,8 +545,8 @@ html, body {
   justify-self: start;
   align-content: center;
   width: 100%;
-  max-width: 196px;
-  min-height: 82px;
+  max-width: 192px;
+  min-height: 78px;
 }
 
 .river-tile {
@@ -550,30 +588,30 @@ html, body {
 .fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
 .hand-slam-actor { position: absolute; display: flex; flex-direction: column; align-items: center; opacity: 0; }
 .slam-tile-card {
-  width: 46px; height: 66px; padding: 6px 3px 3px; border-radius: 8px;
+  width: 44px; height: 62px; padding: 5px 2.5px 2.5px; border-radius: 8px;
   background: linear-gradient(180deg, #145338 0%, #257a55 12%, #fcfaf0 18%, #f2eee0 100%);
   box-shadow: 0 10px 24px #000000cc, 0 0 0 2px #fbbf24;
   display: flex; align-items: center; justify-content: center;
 }
 .slam-tile-card .face { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: #fffefa; border-radius: 5px; }
 .slam-tile-card svg { width: 100%; height: 100%; }
-.real-hand-svg { width: 72px; height: 80px; margin-top: -14px; filter: drop-shadow(0 8px 12px #000000aa); }
+.real-hand-svg { width: 68px; height: 76px; margin-top: -14px; filter: drop-shadow(0 8px 12px #000000aa); }
 
 .slam-from-bottom { left: 50%; bottom: -40px; transform: translateX(-50%); animation: slamBottom 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-@keyframes slamBottom { 0% { opacity: 0; transform: translate(-50%, 60px) scale(1.25); } 45% { opacity: 1; transform: translate(-50%, -105px) scale(1.05); } 65% { opacity: 1; transform: translate(-50%, -100px) scale(0.95); } 100% { opacity: 0; transform: translate(-50%, -100px) scale(0.85); } }
+@keyframes slamBottom { 0% { opacity: 0; transform: translate(-50%, 60px) scale(1.25); } 45% { opacity: 1; transform: translate(-50%, -95px) scale(1.05); } 65% { opacity: 1; transform: translate(-50%, -90px) scale(0.95); } 100% { opacity: 0; transform: translate(-50%, -90px) scale(0.85); } }
 .slam-from-top { left: 50%; top: -40px; transform: translateX(-50%) rotate(180deg); animation: slamTop 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-@keyframes slamTop { 0% { opacity: 0; transform: translate(-50%, -60px) rotate(180deg) scale(1.2); } 45% { opacity: 1; transform: translate(-50%, 95px) rotate(180deg) scale(1.02); } 65% { opacity: 1; transform: translate(-50%, 90px) rotate(180deg) scale(0.95); } 100% { opacity: 0; transform: translate(-50%, 90px) rotate(180deg) scale(0.85); } }
+@keyframes slamTop { 0% { opacity: 0; transform: translate(-50%, -60px) rotate(180deg) scale(1.2); } 45% { opacity: 1; transform: translate(-50%, 85px) rotate(180deg) scale(1.02); } 65% { opacity: 1; transform: translate(-50%, 80px) rotate(180deg) scale(0.95); } 100% { opacity: 0; transform: translate(-50%, 80px) rotate(180deg) scale(0.85); } }
 .slam-from-left { left: -40px; top: 45%; transform: translateY(-50%) rotate(90deg); animation: slamLeft 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-@keyframes slamLeft { 0% { opacity: 0; transform: translate(-60px, -50%) rotate(90deg) scale(1.2); } 45% { opacity: 1; transform: translate(145px, -50%) rotate(90deg) scale(1.02); } 65% { opacity: 1; transform: translate(140px, -50%) rotate(90deg) scale(0.95); } 100% { opacity: 0; transform: translate(140px, -50%) rotate(90deg) scale(0.85); } }
+@keyframes slamLeft { 0% { opacity: 0; transform: translate(-60px, -50%) rotate(90deg) scale(1.2); } 45% { opacity: 1; transform: translate(135px, -50%) rotate(90deg) scale(1.02); } 65% { opacity: 1; transform: translate(130px, -50%) rotate(90deg) scale(0.95); } 100% { opacity: 0; transform: translate(130px, -50%) rotate(90deg) scale(0.85); } }
 .slam-from-right { right: -40px; top: 45%; transform: translateY(-50%) rotate(-90deg); animation: slamRight 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-@keyframes slamRight { 0% { opacity: 0; transform: translate(60px, -50%) rotate(-90deg) scale(1.2); } 45% { opacity: 1; transform: translate(-145px, -50%) rotate(-90deg) scale(1.02); } 65% { opacity: 1; transform: translate(-140px, -50%) rotate(-90deg) scale(0.95); } 100% { opacity: 0; transform: translate(-140px, -50%) rotate(-90deg) scale(0.85); } }
+@keyframes slamRight { 0% { opacity: 0; transform: translate(60px, -50%) rotate(-90deg) scale(1.2); } 45% { opacity: 1; transform: translate(-135px, -50%) rotate(-90deg) scale(1.02); } 65% { opacity: 1; transform: translate(-130px, -50%) rotate(-90deg) scale(0.95); } 100% { opacity: 0; transform: translate(-130px, -50%) rotate(-90deg) scale(0.85); } }
 
 .call-banner {
   position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) scale(0.3);
-  font-size: 48px; font-weight: 900; font-family: "KaiTi", "STKaiti", serif; color: #fde047;
+  font-size: 46px; font-weight: 900; font-family: "KaiTi", "STKaiti", serif; color: #fde047;
   text-shadow: 0 4px 0 #991b1b, 0 0 28px #f59e0b, 0 10px 25px #000;
   background: radial-gradient(circle, rgba(153, 27, 27, 0.92), rgba(69, 10, 10, 0.85));
-  border: 4px solid #fbbf24; border-radius: 22px; padding: 6px 26px; box-shadow: 0 12px 35px #000000cc;
+  border: 4px solid #fbbf24; border-radius: 22px; padding: 6px 24px; box-shadow: 0 12px 35px #000000cc;
   animation: bannerPop 0.95s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards; z-index: 40;
 }
 @keyframes bannerPop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.2) rotate(-8deg); } 30% { opacity: 1; transform: translate(-50%, -50%) scale(1.12) rotate(2deg); } 75% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); } 100% { opacity: 0; transform: translate(-50%, -60%) scale(1.15); } }
@@ -581,7 +619,7 @@ html, body {
 .prop-fly {
   position: absolute;
   left: 50%; top: 50%;
-  font-size: 46px;
+  font-size: 44px;
   transform: translate(-50%, -50%);
   animation: propBounce 1.1s ease-out forwards;
   z-index: 46;
@@ -592,13 +630,13 @@ html, body {
   100% { opacity: 0; transform: translate(-50%, -90%) scale(0.9); }
 }
 
-/* ==================== 5. 手機版高利用率空間適配 ==================== */
-@media (max-width: 760px) {
+/* ==================== 5. 手機直向模式空間適配 ==================== */
+@media (max-width: 760px) and (orientation: portrait) {
   .mahjong-felt {
     transform: none;
     grid-template-columns: 82px 1fr 82px;
-    grid-template-rows: 94px 1fr 56px;
-    min-height: 390px;
+    grid-template-rows: 92px 1fr 54px;
+    min-height: 380px;
     border-width: 5px;
     border-radius: 18px;
     padding: 3px;
@@ -607,18 +645,19 @@ html, body {
   .opp-left { flex-direction: column; padding-left: 1px; gap: 1px; }
   .opp-right { flex-direction: column; padding-right: 1px; gap: 1px; }
 
-  .seated-char-body { width: 54px; height: 56px; }
-  .char-nameplate { margin-top: -8px; padding: 1px 5px; min-width: 56px; border-radius: 7px; }
-  .char-video-pip { width: 38px; height: 38px; right: -8px; border-radius: 9px; }
+  .seated-char-body { width: 52px; height: 54px; }
+  .char-nameplate { margin-top: -8px; padding: 1px 5px; min-width: 54px; border-radius: 7px; }
+  .char-video-pip { width: 62px; height: 62px; right: -40px; top: -4px; border-radius: 12px; }
+  .opp-right .char-video-pip { right: auto; left: -40px; }
   .self-seated-corner { left: 4px; bottom: 2px; }
 
   .center-pit {
-    grid-template-columns: 1fr 76px 1fr;
-    grid-template-rows: minmax(62px, auto) 74px minmax(62px, auto);
+    grid-template-columns: 1fr 74px 1fr;
+    grid-template-rows: minmax(60px, auto) 72px minmax(60px, auto);
     gap: 3px;
     padding: 1px;
   }
-  .center-compass { width: 74px; height: 72px; border-width: 2px; border-radius: 12px; }
+  .center-compass { width: 72px; height: 70px; border-width: 2px; border-radius: 12px; }
   .wind-indicator { font-size: 10px; padding: 0 4px; }
 
   .rz-top, .rz-bottom {
@@ -638,16 +677,16 @@ html, body {
   .river-tile { width: 20px; height: 28px; padding: 2px 1.2px 1.2px; border-radius: 3.5px; }
 
   .tile {
-    width: calc((100vw - 40px) / 14.2);
+    width: calc((100vw - 38px) / 14.2);
     max-width: 38px;
     min-width: 23px;
-    height: 50px;
+    height: 49px;
     padding: 4px 1.5px 2px;
     border-radius: 5px;
   }
   .win-showcase-tile { width: 25px; height: 35px; padding: 3px 1.5px 1.5px; }
   .tile.drawn-gap { margin-left: 5px; }
-  .tile.selected { transform: translateY(-12px) scale(1.06); }
+  .tile.selected { transform: translateY(-11px) scale(1.06); }
 
   .stand-back { width: 14px; height: 20px; }
   .side-back { width: 15px; height: 7px; }
@@ -655,16 +694,179 @@ html, body {
   .side-meld-tile { width: 23px; height: 16px; }
   .side-meld-tile.rot-left svg, .side-meld-tile.rot-right svg { width: 14px; height: 20px; }
 
-  .sticky-hand-dock { padding: 6px 8px; border-radius: 14px; }
+  .sticky-hand-dock { padding: 5px 7px; border-radius: 14px; }
   .call-banner { font-size: 36px; padding: 4px 18px; }
 }
 
-@media (max-height: 500px) and (orientation: landscape) {
-  .mahjong-felt { min-height: 240px; grid-template-rows: 66px 1fr 44px; }
-  .seated-char-body { width: 46px; height: 48px; }
-  .tile { width: 38px; height: 52px; }
-  .sticky-hand-dock { padding: 4px 10px; }
-  #logBox { display: none; }
+/* ==================== 6. 手機橫向模式（Landscape）全屏黃金比例 ==================== */
+@media (max-height: 540px) and (orientation: landscape) {
+  html, body {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .app-shell {
+    height: 100dvh;
+    min-height: 100dvh;
+    padding: max(2px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(2px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    justify-content: space-between;
+  }
+  #gameBox {
+    height: 100%;
+    gap: 3px !important;
+  }
+  #topHudBar {
+    padding: 2px 8px !important;
+    border-radius: 10px !important;
+  }
+  .table-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .mahjong-felt {
+    transform: none !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    border-width: 4px !important;
+    border-radius: 14px !important;
+    padding: 2px 6px !important;
+    grid-template-columns: 126px 1fr 126px !important;
+    grid-template-rows: 54px 1fr 34px !important;
+  }
+  .opp-top {
+    margin-top: -6px !important;
+    flex-direction: row !important;
+    gap: 6px !important;
+  }
+  .opp-left {
+    flex-direction: row !important;
+    padding-left: 2px !important;
+    gap: 3px !important;
+  }
+  .opp-right {
+    flex-direction: row-reverse !important;
+    padding-right: 2px !important;
+    gap: 3px !important;
+  }
+
+  .seated-char-body {
+    width: 42px !important;
+    height: 44px !important;
+  }
+  .char-nameplate {
+    margin-top: -7px !important;
+    padding: 1px 5px !important;
+    min-width: 54px !important;
+    border-radius: 6px !important;
+  }
+  .char-video-pip {
+    width: 50px !important;
+    height: 50px !important;
+    right: -34px !important;
+    top: -2px !important;
+    border-radius: 10px !important;
+  }
+  .opp-right .char-video-pip {
+    right: auto !important;
+    left: -34px !important;
+  }
+  .self-seated-corner {
+    left: 6px !important;
+    bottom: 2px !important;
+  }
+
+  .center-pit {
+    grid-template-columns: 1fr 78px 1fr !important;
+    grid-template-rows: 1fr 62px 1fr !important;
+    gap: 2px !important;
+    padding: 0 !important;
+  }
+  .center-compass {
+    width: 76px !important;
+    height: 60px !important;
+    border-width: 2px !important;
+    border-radius: 10px !important;
+  }
+  .wind-indicator {
+    font-size: 9px !important;
+    padding: 0 4px !important;
+  }
+  .rz-top, .rz-bottom {
+    max-width: 250px !important;
+    min-height: 26px !important;
+    padding: 2px !important;
+    gap: 1.5px !important;
+  }
+  .rz-left, .rz-right {
+    max-width: 150px !important;
+    min-height: 44px !important;
+    padding: 2px !important;
+    gap: 1.5px !important;
+  }
+  .river-tile {
+    width: 18px !important;
+    height: 25px !important;
+    padding: 1.5px 1px 1px !important;
+    border-radius: 3px !important;
+  }
+
+  .stand-back { width: 14px !important; height: 19px !important; }
+  .side-back { width: 16px !important; height: 7px !important; }
+  .opp-meld-tile { width: 17px !important; height: 23px !important; padding: 1.5px 1px 1px !important; }
+  .side-meld-tile { width: 22px !important; height: 15px !important; }
+  .side-meld-tile.rot-left svg, .side-meld-tile.rot-right svg { width: 13px !important; height: 18px !important; }
+
+  /* 橫屏底部手牌與按鈕緊湊單列佈局 */
+  .sticky-hand-dock {
+    padding: 3px 8px !important;
+    border-radius: 12px !important;
+    flex-shrink: 0;
+  }
+  #dockTopMeta {
+    margin-bottom: 2px !important;
+  }
+  #myHandArea {
+    min-height: 42px !important;
+    padding: 2px 6px !important;
+    gap: 2px !important;
+  }
+  .tile {
+    width: clamp(28px, 4.6vw, 40px) !important;
+    height: clamp(39px, 10.5dvh, 52px) !important;
+    padding: 3.5px 1.5px 1.5px !important;
+    border-radius: 5px !important;
+  }
+  .tile.selected {
+    transform: translateY(-8px) scale(1.04) !important;
+  }
+  .tile.drawn-gap {
+    margin-left: 7px !important;
+  }
+  #dockActionRow {
+    margin-top: 2px !important;
+  }
+  #dockActionRow button {
+    padding-top: 3px !important;
+    padding-bottom: 3px !important;
+    font-size: 11px !important;
+  }
+  .drag-discard-zone {
+    bottom: 92px !important;
+    padding: 5px 12px !important;
+  }
+  .mobile-magnifier {
+    bottom: 136px !important;
+  }
+  .mag-card {
+    width: 48px !important;
+    height: 68px !important;
+  }
+  .call-banner {
+    font-size: 30px !important;
+    padding: 3px 16px !important;
+  }
+  #logBox {
+    display: none !important;
+  }
 }
 </style>
 </head>
@@ -674,16 +876,25 @@ html, body {
   <!-- 隱藏的遠端音訊與視訊媒體元素池 -->
   <div id="rtcMediaPool" class="hidden"></div>
 
+  <!-- 點擊放大視訊時的背景遮罩 -->
+  <div id="videoZoomBackdrop" class="hidden fixed inset-0 z-[90] bg-black/70 backdrop-blur-xs flex items-end justify-center pb-12" onclick="closeZoomedVideo()">
+    <div class="px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs shadow-lg">點擊任意處縮小視訊</div>
+  </div>
+
+  <!-- 手機拖牌出牌門檻感應區 -->
+  <div id="dragDiscardZone" class="drag-discard-zone hidden">
+    <div id="dragZoneText" class="text-xs font-black text-amber-200">⬆️ 拖過此線放開出牌（向下放開取消）</div>
+  </div>
+
   <!-- 手機觸控滑動放大預覽浮標 -->
   <div id="mobileMagnifier" class="mobile-magnifier hidden">
     <div id="magCard" class="mag-card"></div>
     <div id="magLabel" class="mt-1 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs shadow"></div>
-    <div class="text-[10px] text-amber-200 font-bold mt-0.5 bg-black/70 px-2 rounded">⬆️ 往上滑動直接出牌</div>
   </div>
 
   <!-- 1. 房間大廳 -->
-  <section id="lobbyBox" class="bg-black/45 backdrop-blur p-4 sm:p-6 rounded-2xl border border-white/15 max-w-lg w-full mx-auto my-auto shadow-2xl">
-    <h1 class="text-2xl font-black text-amber-300 text-center">🀄 正宗香港麻將館（144張）</h1>
+  <section id="lobbyBox" class="bg-black/45 backdrop-blur p-4 sm:p-6 rounded-2xl border border-white/15 max-w-lg w-full mx-auto my-auto shadow-2xl max-h-[95dvh] overflow-y-auto">
+    <h1 class="text-xl sm:text-2xl font-black text-amber-300 text-center">🀄 正宗香港麻將館（144張）</h1>
     <p class="text-xs text-center text-emerald-100/70 mt-1 mb-3">卡通雀神圍桌對戰 · 即時視訊語音 · 粵語播報</p>
 
     <div id="joinFormBox" class="space-y-3">
@@ -694,97 +905,80 @@ html, body {
 
       <div>
         <label class="text-xs text-white/75">選擇入座牌桌的卡通虛擬人物</label>
-        <div id="avatarPicker" class="grid grid-cols-3 gap-2 mt-1.5"></div>
+        <div id="avatarPicker" class="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-1.5"></div>
       </div>
 
       <div class="pt-1">
         <div class="flex justify-between items-center mb-1.5">
-          <span class="text-xs font-bold text-emerald-200">🏠 目前已開啟的牌桌（點擊直接進入或觀戰）</span>
+          <span class="text-xs font-bold text-emerald-200">🏠 目前已開啟的牌桌</span>
           <button id="btnRefreshRooms" type="button" class="text-[11px] text-amber-300 hover:underline">🔄 重新整理</button>
         </div>
-        <div id="activeRoomsList" class="space-y-2 max-h-36 overflow-y-auto pr-1">
-          <div class="text-xs text-white/45 text-center py-3 bg-black/25 rounded-xl border border-white/10">目前尚無公開房間，可在下方建立新牌桌</div>
+        <div id="activeRoomsList" class="space-y-2 max-h-32 overflow-y-auto pr-1">
+          <div class="text-xs text-white/45 text-center py-2.5 bg-black/25 rounded-xl border border-white/10">目前尚無公開房間，可在下方建立新牌桌</div>
         </div>
       </div>
 
-      <div class="border-t border-white/10 pt-3">
+      <div class="border-t border-white/10 pt-2.5">
         <div class="flex justify-between items-center">
           <label class="text-xs text-white/75">建立或輸入房間號碼（6位數字）</label>
-          <button id="btnGenRoom" type="button" class="text-[11px] text-amber-300 underline">🎲 隨機安全房號</button>
+          <button id="btnGenRoom" type="button" class="text-[11px] text-amber-300 underline">🎲 隨機房號</button>
         </div>
-        <input id="inputRoom" maxlength="6" inputmode="numeric" pattern="[0-9]*" class="w-full mt-1 px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-white font-mono tracking-widest text-lg" placeholder="例如：948721">
+        <input id="inputRoom" maxlength="6" inputmode="numeric" pattern="[0-9]*" class="w-full mt-1 px-3 py-1.5 rounded-lg bg-white/10 border border-white/20 text-white font-mono tracking-widest text-base" placeholder="例如：948721">
       </div>
 
       <div>
         <label class="text-xs text-white/75">房間密碼（選填，留空則免密碼）</label>
-        <input id="inputPwd" maxlength="16" class="w-full mt-1 px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-white text-base" placeholder="設定或輸入房間密碼">
+        <input id="inputPwd" maxlength="16" class="w-full mt-1 px-3 py-1.5 rounded-lg bg-white/10 border border-white/20 text-white text-sm" placeholder="設定或輸入房間密碼">
       </div>
 
       <label class="flex items-center gap-2 text-xs text-white/75 cursor-pointer">
         <input id="chkPrivate" type="checkbox" class="rounded bg-white/10 border-white/20">
-        <span>隱藏房間（不出現在上方公開大廳列表，僅限輸入房號進入）</span>
+        <span>隱藏房間（不出現在公開列表）</span>
       </label>
 
       <div class="grid grid-cols-3 gap-2">
-        <button id="btnJoin" class="col-span-2 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-black shadow-lg active:scale-95 transition">建立 / 入座牌桌</button>
-        <button id="btnSpectateJoin" type="button" class="py-3 rounded-xl bg-sky-500/30 hover:bg-sky-500/45 border border-sky-400/50 text-sky-200 font-black text-xs active:scale-95 transition">👀 進入觀戰</button>
+        <button id="btnJoin" class="col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-black shadow-lg active:scale-95 transition">建立 / 入座牌桌</button>
+        <button id="btnSpectateJoin" type="button" class="py-2.5 rounded-xl bg-sky-500/30 hover:bg-sky-500/45 border border-sky-400/50 text-sky-200 font-black text-xs active:scale-95 transition">👀 觀戰</button>
       </div>
     </div>
 
     <div id="selectAiBox" class="hidden space-y-3">
       <div class="p-3 rounded-xl bg-amber-500/15 border border-amber-400/40 text-center">
         <div id="selectAiTitle" class="font-black text-amber-300 text-sm">此牌局正在進行中</div>
-        <div class="text-[11px] text-emerald-100/80 mt-0.5">請選擇要接管的虛擬人物座位，或直接進入旁觀席觀戰</div>
+        <div class="text-[11px] text-emerald-100/80 mt-0.5">請選擇要接管的虛擬人物座位，或進入旁觀席觀戰</div>
       </div>
       <div id="aiSeatList" class="space-y-2"></div>
       <div class="grid grid-cols-2 gap-2">
-        <button id="btnSpectateFromSelect" type="button" class="py-2.5 rounded-xl bg-sky-500/30 hover:bg-sky-500/45 border border-sky-400/40 text-xs font-black text-sky-200">👀 進入旁觀觀戰</button>
-        <button id="btnCancelSelect" type="button" class="py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white/80">返回大廳列表</button>
+        <button id="btnSpectateFromSelect" type="button" class="py-2 rounded-xl bg-sky-500/30 border border-sky-400/40 text-xs font-black text-sky-200">👀 旁觀觀戰</button>
+        <button id="btnCancelSelect" type="button" class="py-2 rounded-xl bg-white/10 text-xs font-bold text-white/80">返回大廳</button>
       </div>
     </div>
   </section>
 
-  <!-- 2. 真人打牌主舞台 -->
+  <!-- 2. 真人打牌主舞台（精簡無干擾設計） -->
   <section id="gameBox" class="hidden flex-1 flex flex-col justify-between gap-1.5">
-    <div class="flex flex-wrap justify-between items-center gap-1.5 bg-black/45 px-2.5 py-1.5 rounded-xl border border-white/15">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <button id="btnCopyRoom" type="button" class="px-2 py-0.5 bg-amber-400 active:bg-amber-300 text-slate-950 font-black text-xs rounded-full font-mono flex items-center gap-1" title="點擊複製房號分享給朋友">
+    <!-- 精簡頂部列：只保留核心操作，其餘收納進「⚙️ 選單」 -->
+    <div id="topHudBar" class="flex justify-between items-center gap-1.5 bg-black/50 px-2.5 py-1.5 rounded-xl border border-white/15">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <button id="btnCopyRoom" type="button" class="px-2 py-0.5 bg-amber-400 active:bg-amber-300 text-slate-950 font-black text-xs rounded-full font-mono flex items-center gap-1 shrink-0" title="點擊複製房號">
           <span id="roomBadge"></span><span>📋</span>
         </button>
-        <span id="hostBadge" class="hidden px-1.5 py-0.5 bg-rose-500/80 text-white font-bold text-[10px] rounded">👑房主</span>
-        <span id="spectatorBadge" class="hidden px-1.5 py-0.5 bg-sky-500/80 text-white font-bold text-[10px] rounded">👀觀戰</span>
-        <span id="turnInfo" class="font-bold text-xs sm:text-sm text-amber-200">等待開局...</span>
+        <span id="hostBadge" class="hidden px-1.5 py-0.5 bg-rose-500/80 text-white font-bold text-[10px] rounded shrink-0">👑房主</span>
+        <span id="spectatorBadge" class="hidden px-1.5 py-0.5 bg-sky-500/80 text-white font-bold text-[10px] rounded shrink-0">👀觀戰</span>
+        <span id="turnInfo" class="font-bold text-xs sm:text-sm text-amber-200 truncate">等待開局...</span>
+        <span id="timerText" class="text-xs font-mono text-rose-400 font-black shrink-0"></span>
       </div>
 
-      <div class="flex flex-wrap items-center gap-1">
-        <button id="btnToggleMic" type="button" class="px-2 py-1 rounded-lg bg-white/15 border border-white/20 text-white text-[11px] font-black transition" title="開啟/關閉即時語音麥克風">🎤 關麥</button>
-        <button id="btnToggleCam" type="button" class="px-2 py-1 rounded-lg bg-white/15 border border-white/20 text-white text-[11px] font-black transition" title="開啟/關閉即時視訊鏡頭">📹 關鏡</button>
-
-        <select id="selectMinFan" class="bg-slate-900 border border-amber-400/50 text-amber-200 text-[11px] font-bold rounded-lg px-1.5 py-1">
-          <option value="3" selected>3番起</option>
-          <option value="1">1番起</option>
-          <option value="0">0番起</option>
-        </select>
-        <select id="selectMaxFan" class="bg-slate-900 border border-amber-400/50 text-amber-200 text-[11px] font-bold rounded-lg px-1.5 py-1">
-          <option value="10" selected>10番頂</option>
-          <option value="8">8番頂</option>
-          <option value="13">13番頂</option>
-        </select>
-        <select id="selectScoringMode" class="bg-slate-900 border border-amber-400/50 text-amber-200 text-[11px] font-bold rounded-lg px-1.5 py-1">
-          <option value="half" selected>半辣上</option>
-          <option value="full">辣辣上</option>
-        </select>
-        <span id="timerText" class="text-xs sm:text-sm font-mono text-rose-400 font-black px-1"></span>
-        <button id="btnVoice" class="px-2 py-1 rounded-lg bg-white/15 text-[11px] font-bold" title="粵語報牌語音">🗣️</button>
-        <button id="btnSound" class="px-2 py-1 rounded-lg bg-white/15 text-[11px] font-bold" title="打牌音效">🔊</button>
-        <button id="btnVibrate" class="px-2 py-1 rounded-lg bg-white/15 text-[11px] font-bold" title="手機震動回饋">📳</button>
-        <button id="btnStatsModal" class="px-2 py-1 rounded-lg bg-amber-500/25 border border-amber-400/40 text-amber-200 text-[11px] font-bold">📊</button>
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btnToggleMic" type="button" class="px-2 py-1 rounded-lg bg-white/15 border border-white/20 text-white text-[11px] font-black transition">🎤 關麥</button>
+        <button id="btnToggleCam" type="button" class="px-2 py-1 rounded-lg bg-white/15 border border-white/20 text-white text-[11px] font-black transition">📹 關鏡</button>
+        <button id="btnRemainingModal" type="button" class="px-2 py-1 rounded-lg bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-[11px] font-bold">🀫 餘牌</button>
         <button id="btnStartAi" class="px-2.5 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-xs shadow">開局</button>
-        <button id="btnLeave" class="px-2 py-1 rounded-lg bg-rose-500/30 text-rose-200 text-[11px] font-bold border border-rose-400/30">離開</button>
+        <button id="btnMenuModal" type="button" class="px-2 py-1 rounded-lg bg-white/15 border border-white/20 text-amber-200 text-[11px] font-black">⚙️ 選單</button>
       </div>
     </div>
 
-    <div id="dangerAlertBar" class="hidden space-y-1"></div>
+    <div id="dangerAlertBar" class="hidden"></div>
 
     <!-- 中央 3D 牌桌（卡通人物圍坐四方） -->
     <div class="table-stage">
@@ -802,9 +996,9 @@ html, body {
             <span id="wLeft" class="wind-indicator wind-left">北</span>
             <span id="wRight" class="wind-indicator wind-right">南</span>
             <span id="wBottom" class="wind-indicator wind-bottom">東</span>
-            <div id="roundDisplay" class="text-[11px] sm:text-xs font-black text-amber-300">東圈東局</div>
-            <div id="honbaDisplay" class="text-[9px] sm:text-[10px] text-rose-300 font-bold"></div>
-            <div class="text-[10px] sm:text-xs text-emerald-200/85">餘 <b id="wallInfo" class="text-amber-300 text-xs sm:text-sm">78</b></div>
+            <div id="roundDisplay" class="text-[10px] sm:text-xs font-black text-amber-300">東圈東局</div>
+            <div id="honbaDisplay" class="text-[9px] text-rose-300 font-bold leading-none"></div>
+            <div class="text-[10px] sm:text-xs text-emerald-200/85">餘 <b id="wallInfo" class="text-amber-300">78</b></div>
           </div>
 
           <div id="riverRight" class="river-zone rz-right"></div>
@@ -814,116 +1008,197 @@ html, body {
         <!-- 自己坐在牌桌左下角的卡通角色 -->
         <div id="selfCornerSeat" class="self-seated-corner"></div>
 
-        <div id="seatBottomMelds" style="grid-column:1 / 4;grid-row:3;" class="flex flex-wrap items-center justify-center gap-1.5 pl-16 sm:pl-24"></div>
+        <div id="seatBottomMelds" style="grid-column:1 / 4;grid-row:3;" class="flex flex-wrap items-center justify-center gap-1 pl-20 sm:pl-36"></div>
         <div id="fxLayer" class="fx-layer"></div>
       </div>
     </div>
 
     <!-- 四圈結束：雀神頒獎狀面板 -->
-    <div id="tournamentAwardBox" class="hidden bg-gradient-to-b from-amber-900/95 to-slate-950/95 border-2 border-amber-300 p-3 rounded-2xl text-center shadow-2xl">
-      <div class="text-lg sm:text-2xl font-black text-amber-300">🏆 東南西北四圈「一雀」圓滿頒獎典禮</div>
-      <div id="awardGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2"></div>
+    <div id="tournamentAwardBox" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-gradient-to-b from-amber-900 to-slate-950 border-2 border-amber-300 p-4 rounded-2xl text-center shadow-2xl max-w-lg w-full">
+        <div class="text-lg sm:text-xl font-black text-amber-300">🏆 東南西北四圈「一雀」圓滿頒獎</div>
+        <div id="awardGrid" class="grid grid-cols-2 gap-2 mt-3"></div>
+        <button type="button" onclick="$('tournamentAwardBox').classList.add('hidden')" class="mt-3 px-5 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">確定</button>
+      </div>
     </div>
 
-    <!-- 單局結算 -->
-    <div id="resultBox" class="hidden bg-amber-950/95 border-2 border-amber-400 p-3 rounded-2xl text-center shadow-2xl">
-      <div id="resHeadline" class="text-lg sm:text-xl font-black text-amber-300"></div>
-      <div id="resSub" class="text-xs text-emerald-100 mt-1"></div>
+    <!-- 單局結算（浮動置中視窗，避免擠壓牌桌比例） -->
+    <div id="resultBox" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3">
+      <div class="bg-amber-950/95 border-2 border-amber-400 p-3.5 rounded-2xl text-center shadow-2xl max-w-lg w-full max-h-[88dvh] overflow-y-auto">
+        <div id="resHeadline" class="text-base sm:text-xl font-black text-amber-300"></div>
+        <div id="resSub" class="text-xs text-emerald-100 mt-1"></div>
 
-      <div id="resWinningHandBox" class="hidden mt-2.5 p-2.5 rounded-xl bg-black/50 border border-amber-400/50">
-        <div class="text-[11px] font-black text-amber-300 mb-1.5">🀄 食胡和了牌型（副露 ＋ 門清手牌 ＋ 和了牌）：</div>
-        <div id="resWinningTilesRow" class="flex flex-wrap justify-center items-end gap-1.5"></div>
-      </div>
+        <div id="resWinningHandBox" class="hidden mt-2 p-2 rounded-xl bg-black/50 border border-amber-400/50">
+          <div class="text-[11px] font-black text-amber-300 mb-1">🀄 食胡和了牌型：</div>
+          <div id="resWinningTilesRow" class="flex flex-wrap justify-center items-end gap-1"></div>
+        </div>
 
-      <div id="resYaku" class="max-w-sm mx-auto mt-2 text-xs text-amber-200 space-y-1 max-h-28 overflow-y-auto"></div>
-      <div id="revealHandsBox" class="hidden mt-2 p-2 rounded-xl bg-black/45 border border-white/15 text-left space-y-2 max-h-36 overflow-y-auto"></div>
+        <div id="resYaku" class="max-w-sm mx-auto mt-2 text-xs text-amber-200 space-y-1 max-h-24 overflow-y-auto"></div>
+        <div id="revealHandsBox" class="hidden mt-2 p-2 rounded-xl bg-black/45 border border-white/15 text-left space-y-1.5 max-h-28 overflow-y-auto"></div>
 
-      <div class="flex justify-center items-center gap-2 mt-2.5">
-        <button id="btnToggleReveal" type="button" class="px-3.5 py-2 rounded-xl bg-sky-500/30 border border-sky-400/50 text-sky-200 font-bold text-xs">🔍 檢視其餘三家手牌</button>
-        <button id="btnNextGame" class="px-5 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-sm">繼續下一局</button>
+        <div class="flex justify-center items-center gap-2 mt-2.5">
+          <button id="btnToggleReveal" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/30 border border-sky-400/50 text-sky-200 font-bold text-xs">🔍 看三家手牌</button>
+          <button id="btnNextGame" class="px-5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-sm">繼續下一局</button>
+        </div>
       </div>
     </div>
 
     <!-- 觀戰者彈幕發送列 -->
-    <div id="spectatorBar" class="hidden bg-sky-950/85 border border-sky-400/50 p-2.5 rounded-2xl flex gap-2 items-center">
+    <div id="spectatorBar" class="hidden bg-sky-950/85 border border-sky-400/50 p-2 rounded-xl flex gap-2 items-center">
       <span class="text-xs font-black text-sky-300 shrink-0">👀 彈幕：</span>
-      <input id="inputDanmaku" maxlength="24" class="flex-1 px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-sm text-white" placeholder="發送彈幕與牌友互動...">
-      <button id="btnSendDanmaku" type="button" class="px-4 py-1.5 rounded-lg bg-sky-400 text-slate-950 font-black text-xs">發送</button>
+      <input id="inputDanmaku" maxlength="24" class="flex-1 px-2.5 py-1 rounded-lg bg-black/40 border border-white/15 text-xs text-white" placeholder="發送彈幕與牌友互動...">
+      <button id="btnSendDanmaku" type="button" class="px-3.5 py-1 rounded-lg bg-sky-400 text-slate-950 font-black text-xs">發送</button>
     </div>
 
     <!-- 底部固定第一人稱自家手牌操作台 -->
     <div id="playerHandDock" class="sticky-hand-dock">
-      <div class="flex flex-wrap justify-between items-center gap-1.5 mb-1.5">
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <span id="mySeatTitle" class="font-black text-amber-300 text-xs sm:text-sm">我的手牌</span>
-          <span id="myScoreBadge" class="text-[11px] px-1.5 py-0.5 rounded bg-white/10 text-emerald-200 font-mono">25,000</span>
-          <span id="myPotBadge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 font-bold"></span>
+      <div id="dockTopMeta" class="flex justify-between items-center gap-1.5 mb-1">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="mySeatTitle" class="font-black text-amber-300 text-xs truncate">我的手牌</span>
+          <span id="myScoreBadge" class="text-[11px] px-1.5 py-0.2 rounded bg-white/10 text-emerald-200 font-mono">25,000</span>
+          <span id="myPotBadge" class="hidden text-[10px] px-1 py-0.2 rounded bg-rose-500/30 text-rose-200 font-bold"></span>
           <div id="myFlowersBadge" class="inline-flex items-center gap-0.5"></div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-1">
-          <button id="btnQuickChat" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/15 active:bg-white/30 text-amber-200 text-xs font-bold">💬 雀語</button>
-          <button id="btnAutoWin" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/15 active:bg-white/30 text-white/75 border border-white/20 text-xs font-bold">⚡ 自動胡：關</button>
-          <button id="btnAutoPlay" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/15 active:bg-white/30 text-emerald-200 border border-white/20 text-xs font-black transition">
-            🤖 託管
-          </button>
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btnQuickChat" type="button" class="px-2 py-1 rounded-lg bg-white/15 active:bg-white/30 text-amber-200 text-[11px] font-bold">💬 雀語</button>
+          <button id="btnAutoWin" type="button" class="px-2 py-1 rounded-lg bg-white/15 active:bg-white/30 text-white/75 border border-white/20 text-[11px] font-bold">⚡ 自動胡：關</button>
+          <button id="btnAutoPlay" type="button" class="px-2 py-1 rounded-lg bg-white/15 active:bg-white/30 text-emerald-200 border border-white/20 text-[11px] font-black transition">🤖 託管</button>
         </div>
       </div>
 
-      <div id="quickChatDrawer" class="hidden mb-2 p-2 rounded-xl bg-black/75 border border-amber-400/30 space-y-1.5">
-        <div class="flex flex-wrap gap-1.5">
-          <button type="button" onclick="sendChatPhrase('快啲啦，天光喇！')" class="px-2.5 py-1.5 rounded-lg bg-white/10 active:bg-amber-400/25 text-xs font-bold">⏰ 快啲啦！</button>
-          <button type="button" onclick="sendChatPhrase('呢鋪做大牌！')" class="px-2.5 py-1.5 rounded-lg bg-white/10 active:bg-amber-400/25 text-xs font-bold">🔥 做大牌！</button>
-          <button type="button" onclick="sendChatPhrase('承讓承讓！')" class="px-2.5 py-1.5 rounded-lg bg-white/10 active:bg-amber-400/25 text-xs font-bold">🙏 承讓！</button>
-          <button type="button" onclick="sendChatPhrase('差一隻就聽牌！')" class="px-2.5 py-1.5 rounded-lg bg-white/10 active:bg-amber-400/25 text-xs font-bold">😱 差一隻！</button>
+      <!-- 雀語輸入與快捷句抽屜 -->
+      <div id="quickChatDrawer" class="hidden mb-1.5 p-2 rounded-xl bg-black/90 border border-amber-400/40 space-y-1.5">
+        <div class="flex gap-1.5 items-center">
+          <input id="inputCustomChat" maxlength="20" class="flex-1 px-2.5 py-1 rounded-lg bg-white/10 border border-white/20 text-xs text-white placeholder-white/45 focus:outline-none focus:border-amber-400" placeholder="輸入自訂雀語（最多20字）...">
+          <button id="btnSendCustomChat" type="button" class="px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-black text-xs shrink-0">發送</button>
         </div>
-        <div id="propTargetRow" class="flex flex-wrap items-center gap-2 pt-1 border-t border-white/10 text-xs text-emerald-200"></div>
+        <div class="flex flex-wrap gap-1">
+          <button type="button" onclick="sendChatPhrase('快啲啦，天光喇！')" class="px-2 py-1 rounded bg-white/10 text-[11px] font-bold">⏰ 快啲啦！</button>
+          <button type="button" onclick="sendChatPhrase('呢鋪做大牌！')" class="px-2 py-1 rounded bg-white/10 text-[11px] font-bold">🔥 做大牌！</button>
+          <button type="button" onclick="sendChatPhrase('承讓承讓！')" class="px-2 py-1 rounded bg-white/10 text-[11px] font-bold">🙏 承讓！</button>
+          <button type="button" onclick="sendChatPhrase('差一隻就聽牌！')" class="px-2 py-1 rounded bg-white/10 text-[11px] font-bold">😱 差一隻！</button>
+        </div>
+        <div id="propTargetRow" class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/10 text-[11px] text-emerald-200"></div>
       </div>
 
-      <div id="autoBanner" class="hidden mb-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400 text-xs font-black text-amber-200 flex flex-wrap justify-between items-center gap-1.5">
+      <div id="autoBanner" class="hidden mb-1 px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400 text-[11px] font-black text-amber-200 flex justify-between items-center gap-1">
         <span>🤖 託管中</span>
         <div class="flex items-center gap-1">
-          <button type="button" onclick="setAutoMode('defend')" id="btnModeDefend" class="px-2 py-1 rounded text-[11px] border border-white/20">🛡️防守</button>
-          <button type="button" onclick="setAutoMode('balanced')" id="btnModeBalanced" class="px-2 py-1 rounded text-[11px] border border-white/20">⚖️平衡</button>
-          <button type="button" onclick="setAutoMode('attack')" id="btnModeAttack" class="px-2 py-1 rounded text-[11px] border border-white/20">⚔️進攻</button>
-          <button type="button" onclick="toggleAutoPlay()" class="px-2.5 py-1 rounded bg-amber-400 text-slate-950 font-black text-[11px]">取消</button>
+          <button type="button" onclick="setAutoMode('defend')" id="btnModeDefend" class="px-1.5 py-0.5 rounded text-[10px] border border-white/20">🛡️防守</button>
+          <button type="button" onclick="setAutoMode('balanced')" id="btnModeBalanced" class="px-1.5 py-0.5 rounded text-[10px] border border-white/20">⚖️平衡</button>
+          <button type="button" onclick="setAutoMode('attack')" id="btnModeAttack" class="px-1.5 py-0.5 rounded text-[10px] border border-white/20">⚔️進攻</button>
+          <button type="button" onclick="toggleAutoPlay()" class="px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-black text-[10px]">取消</button>
         </div>
       </div>
 
-      <div id="myHandArea" class="flex flex-nowrap justify-center items-end gap-[2px] sm:gap-1.5 min-h-[58px] sm:min-h-[76px] px-1 sm:px-2 py-1.5 bg-black/40 rounded-xl border border-white/10"></div>
+      <div id="myHandArea" class="flex flex-nowrap justify-center items-end gap-[2px] sm:gap-1.5 min-h-[54px] sm:min-h-[76px] px-1 sm:px-2 py-1 bg-black/40 rounded-xl border border-white/10"></div>
 
-      <div id="waitInfoBar" class="hidden mt-1.5 px-2.5 py-1 rounded-lg bg-amber-950/85 border border-amber-400/40 flex flex-wrap items-center gap-1.5 text-xs">
+      <div id="waitInfoBar" class="hidden mt-1 px-2 py-0.5 rounded-lg bg-amber-950/85 border border-amber-400/40 flex flex-wrap items-center gap-1 text-[11px]">
         <span class="font-black text-amber-300">🎯 聽牌：</span>
         <div id="waitTilesList" class="flex flex-wrap items-center gap-1"></div>
       </div>
 
-      <div id="chiPicker" class="hidden mt-1.5 p-2 rounded-xl bg-sky-950/90 border border-sky-400/50 text-center">
-        <div class="text-xs font-bold text-sky-200 mb-1.5">請選擇要「吃」哪一組順子：</div>
-        <div id="chiOptions" class="flex flex-wrap justify-center gap-3"></div>
+      <div id="chiPicker" class="hidden mt-1 p-1.5 rounded-xl bg-sky-950/90 border border-sky-400/50 text-center">
+        <div class="text-[11px] font-bold text-sky-200 mb-1">選擇要「吃」的順子：</div>
+        <div id="chiOptions" class="flex flex-wrap justify-center gap-2"></div>
       </div>
 
-      <div class="flex flex-wrap justify-center items-center gap-2 mt-2">
-        <button id="btnDiscard" class="px-6 py-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-black text-sm shadow-lg active:scale-95 transition disabled:opacity-35">拍出選中牌</button>
-        <div id="selfKanBtns" class="inline-flex flex-wrap gap-1.5"></div>
-        <button id="btnTsumo" class="hidden px-6 py-2 rounded-xl bg-gradient-to-b from-rose-500 to-rose-700 text-white font-black text-sm shadow-lg animate-bounce">自摸食胡！</button>
-        <button id="btnRon" class="hidden px-6 py-2 rounded-xl bg-gradient-to-b from-rose-500 to-rose-700 text-white font-black text-sm shadow-lg animate-bounce">食胡！</button>
-        <button id="btnPon" class="hidden px-5 py-2 rounded-xl bg-emerald-400 text-slate-950 font-black text-sm shadow active:scale-95">碰！</button>
-        <button id="btnKan" class="hidden px-5 py-2 rounded-xl bg-sky-400 text-slate-950 font-black text-sm shadow active:scale-95">明槓！</button>
-        <button id="btnChi" class="hidden px-5 py-2 rounded-xl bg-sky-400 text-slate-950 font-black text-sm shadow active:scale-95">吃！</button>
-        <button id="btnPass" class="hidden px-4 py-2 rounded-xl bg-white/20 text-white font-bold text-sm active:scale-95">過牌</button>
+      <div id="dockActionRow" class="flex flex-wrap justify-center items-center gap-1.5 mt-1.5">
+        <button id="btnDiscard" class="px-5 py-1.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-black text-xs sm:text-sm shadow active:scale-95 transition disabled:opacity-35">拍出選中牌</button>
+        <div id="selfKanBtns" class="inline-flex flex-wrap gap-1"></div>
+        <button id="btnTsumo" class="hidden px-5 py-1.5 rounded-xl bg-gradient-to-b from-rose-500 to-rose-700 text-white font-black text-xs sm:text-sm shadow animate-bounce">自摸食胡！</button>
+        <button id="btnRon" class="hidden px-5 py-1.5 rounded-xl bg-gradient-to-b from-rose-500 to-rose-700 text-white font-black text-xs sm:text-sm shadow animate-bounce">食胡！</button>
+        <button id="btnPon" class="hidden px-4 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm shadow active:scale-95">碰！</button>
+        <button id="btnKan" class="hidden px-4 py-1.5 rounded-xl bg-sky-400 text-slate-950 font-black text-xs sm:text-sm shadow active:scale-95">明槓！</button>
+        <button id="btnChi" class="hidden px-4 py-1.5 rounded-xl bg-sky-400 text-slate-950 font-black text-xs sm:text-sm shadow active:scale-95">吃！</button>
+        <button id="btnPass" class="hidden px-3.5 py-1.5 rounded-xl bg-white/20 text-white font-bold text-xs sm:text-sm active:scale-95">過牌</button>
       </div>
     </div>
 
-    <div id="logBox" class="bg-black/35 px-2.5 py-1.5 rounded-xl text-[11px] text-emerald-100/75 space-y-0.5 max-h-14 overflow-y-auto border border-white/10"></div>
+    <!-- 僅在桌面大螢幕顯示系統記錄，手機直屏與橫屏隱藏以保持畫面清爽 -->
+    <div id="logBox" class="hidden md:block bg-black/35 px-2.5 py-1 rounded-xl text-[11px] text-emerald-100/75 space-y-0.5 max-h-12 overflow-y-auto border border-white/10"></div>
   </section>
 
-  <div id="statsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-slate-900 border-2 border-amber-400 rounded-2xl max-w-md w-full p-4 space-y-3 shadow-2xl">
+  <!-- 收納式「⚙️ 牌局選單」彈窗（規則設定、音效開關、戰績、離開房間全收納於此） -->
+  <div id="menuModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="bg-slate-900 border-2 border-amber-400 rounded-2xl max-w-md w-full p-4 space-y-3 shadow-2xl max-h-[88dvh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-black text-amber-300">⚙️ 牌桌設定與功能選單</h3>
+        <button type="button" onclick="$('menuModal').classList.add('hidden')" class="text-white/60 hover:text-white font-bold text-sm">✕ 關閉</button>
+      </div>
+
+      <!-- 規則設定（房主可調） -->
+      <div class="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-2">
+        <div class="text-xs font-bold text-amber-200">🀄 牌局番數與計分規則</div>
+        <div class="grid grid-cols-3 gap-2">
+          <select id="selectMinFan" class="bg-slate-950 border border-amber-400/50 text-amber-200 text-xs font-bold rounded-lg px-2 py-1.5">
+            <option value="3" selected>3番起胡</option>
+            <option value="1">1番起胡</option>
+            <option value="0">0番起胡</option>
+          </select>
+          <select id="selectMaxFan" class="bg-slate-950 border border-amber-400/50 text-amber-200 text-xs font-bold rounded-lg px-2 py-1.5">
+            <option value="10" selected>10番封頂</option>
+            <option value="8">8番封頂</option>
+            <option value="13">13番封頂</option>
+          </select>
+          <select id="selectScoringMode" class="bg-slate-950 border border-amber-400/50 text-amber-200 text-xs font-bold rounded-lg px-2 py-1.5">
+            <option value="half" selected>半辣上</option>
+            <option value="full">辣辣上</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 聲音與震動開關 -->
+      <div class="grid grid-cols-3 gap-2">
+        <button id="btnVoice" type="button" class="py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold">🗣️ 粵語語音：開</button>
+        <button id="btnSound" type="button" class="py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold">🔊 音效：開</button>
+        <button id="btnVibrate" type="button" class="py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold">📳 震動：開</button>
+      </div>
+
+      <!-- 戰績與歷史 -->
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btnStatsModal" type="button" class="py-2.5 rounded-xl bg-amber-500/25 border border-amber-400/40 text-amber-200 text-xs font-black">📊 即時戰績榜</button>
+        <button id="btnHistoryModal" type="button" class="py-2.5 rounded-xl bg-sky-500/25 border border-sky-400/40 text-sky-200 text-xs font-black">🃏 本場牌局記錄</button>
+      </div>
+
+      <button id="btnLeave" type="button" class="w-full py-2.5 rounded-xl bg-rose-500/30 hover:bg-rose-500/45 border border-rose-400/40 text-rose-200 text-xs font-black">🚪 離開牌桌返回大廳</button>
+    </div>
+  </div>
+
+  <!-- 戰績排行榜彈窗 -->
+  <div id="statsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="bg-slate-900 border-2 border-amber-400 rounded-2xl max-w-md w-full p-4 space-y-3 shadow-2xl max-h-[85dvh] overflow-y-auto">
       <div class="flex justify-between items-center">
         <h3 class="text-base font-black text-amber-300">📊 本場雀館即時戰績排行榜</h3>
         <button type="button" onclick="$('statsModal').classList.add('hidden')" class="text-white/60 hover:text-white font-bold text-sm">✕ 關閉</button>
       </div>
       <div id="statsTableBody" class="space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- 牌山剩餘張數計數器彈窗 -->
+  <div id="remainingModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="bg-slate-900 border-2 border-emerald-400 rounded-2xl max-w-lg w-full p-4 space-y-3 shadow-2xl max-h-[85dvh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <div>
+          <h3 class="text-base font-black text-emerald-300">🀫 牌山＋別家剩餘張數計數器</h3>
+          <p class="text-[11px] text-white/60">已扣除牌河、四家副露與自己手牌（0張為絕張）</p>
+        </div>
+        <button type="button" onclick="$('remainingModal').classList.add('hidden')" class="text-white/60 hover:text-white font-bold text-sm">✕ 關閉</button>
+      </div>
+      <div id="remainingGridBody" class="space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- 本場各局胡牌歷史記錄彈窗 -->
+  <div id="historyModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="bg-slate-900 border-2 border-sky-400 rounded-2xl max-w-md w-full p-4 space-y-3 shadow-2xl max-h-[80dvh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-black text-sky-300">🃏 本場各局戰況記錄</h3>
+        <button type="button" onclick="$('historyModal').classList.add('hidden')" class="text-white/60 hover:text-white font-bold text-sm">✕ 關閉</button>
+      </div>
+      <div id="historyListBody" class="space-y-2 text-xs"></div>
     </div>
   </div>
 </div>
@@ -945,6 +1220,8 @@ $('btnGenRoom').onclick = () => { $('inputRoom').value = generate6DigitRoom(); }
 
 let vibrateOn = true;
 let wakeLock = null;
+let roundHistoryList = [];
+let lastRecordedOverKey = '';
 
 async function requestScreenWakeLock() {
   try {
@@ -979,6 +1256,8 @@ $('btnCopyRoom').onclick = async () => {
   }
 };
 
+$('btnMenuModal').onclick = () => $('menuModal').classList.remove('hidden');
+
 // ==================== 半身坐在麻將桌旁的卡通虛擬人物圖庫 ====================
 const AVATAR_CATALOG = [
   {
@@ -988,15 +1267,12 @@ const AVATAR_CATALOG = [
         <radialGradient id="bg_u3" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#f59e0b" stop-opacity="0.35"/><stop offset="100%" stop-color="#78350f" stop-opacity="0"/></radialGradient>
       </defs>
       <circle cx="70" cy="70" r="64" fill="url(#bg_u3)"/>
-      <!-- 坐在桌前的唐裝上半身與雙手 -->
       <path d="M22 142 C24 94 116 94 118 142 Z" fill="#1e293b" stroke="#fbbf24" stroke-width="2.5"/>
       <path d="M52 98 L70 118 L88 98" fill="none" stroke="#fbbf24" stroke-width="3.5" stroke-linejoin="round"/>
       <line x1="70" y1="118" x2="70" y2="142" stroke="#fbbf24" stroke-width="2.5"/>
-      <!-- 靠在麻將桌邊的雙手與普洱茶杯 -->
       <ellipse cx="34" cy="134" rx="13" ry="9" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
       <ellipse cx="106" cy="134" rx="13" ry="9" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
       <rect x="98" y="118" width="14" height="15" rx="3" fill="#fef3c7" stroke="#b45309" stroke-width="1.8"/>
-      <!-- 頭部與招牌墨鏡白髮 -->
       <circle cx="70" cy="60" r="29" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
       <path d="M41 56 C41 24 99 24 99 56 C89 40 51 40 41 56 Z" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
       <rect x="46" y="54" width="20" height="13" rx="4" fill="#0f172a" stroke="#fbbf24" stroke-width="1.8"/>
@@ -1013,15 +1289,11 @@ const AVATAR_CATALOG = [
         <radialGradient id="bg_s13" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#ec4899" stop-opacity="0.35"/><stop offset="100%" stop-color="#831843" stop-opacity="0"/></radialGradient>
       </defs>
       <circle cx="70" cy="70" r="64" fill="url(#bg_s13)"/>
-      <!-- 長髮背影 -->
       <path d="M36 58 C30 22 110 22 104 58 L112 126 L28 126 Z" fill="#18181b"/>
-      <!-- 潮流紅色皮衣外套 -->
       <path d="M24 142 C28 96 112 96 116 142 Z" fill="#be123c" stroke="#fda4af" stroke-width="2"/>
       <polygon points="56,98 70,122 84,98" fill="#18181b"/>
-      <!-- 雙手抱胸/靠桌 -->
       <ellipse cx="38" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
       <ellipse cx="102" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-      <!-- 臉部 -->
       <circle cx="70" cy="61" r="27" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
       <path d="M43 54 Q58 34 70 48 Q84 34 97 54" fill="#18181b"/>
       <circle cx="59" cy="60" r="3.4" fill="#18181b"/>
@@ -1040,14 +1312,11 @@ const AVATAR_CATALOG = [
         <radialGradient id="bg_bc" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35"/><stop offset="100%" stop-color="#1e3a8a" stop-opacity="0"/></radialGradient>
       </defs>
       <circle cx="70" cy="70" r="64" fill="url(#bg_bc)"/>
-      <!-- 西裝與紅領帶 -->
       <path d="M20 142 C24 94 116 94 120 142 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
       <polygon points="56,96 84,96 70,126" fill="#f8fafc"/>
       <polygon points="65,98 75,98 70,132" fill="#dc2626"/>
-      <!-- 推眼鏡的手 -->
       <ellipse cx="35" cy="134" rx="12" ry="8.5" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
       <ellipse cx="98" cy="74" rx="9" ry="7" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
-      <!-- 頭部 -->
       <circle cx="70" cy="60" r="27" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
       <path d="M43 54 C43 26 97 26 97 54 C84 40 52 38 43 54 Z" fill="#1e293b"/>
       <rect x="48" y="54" width="18" height="11" rx="2.5" fill="rgba(255,255,255,0.2)" stroke="#1e293b" stroke-width="2.5"/>
@@ -1063,12 +1332,10 @@ const AVATAR_CATALOG = [
         <radialGradient id="bg_ll" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#34d399" stop-opacity="0.35"/><stop offset="100%" stop-color="#065f46" stop-opacity="0"/></radialGradient>
       </defs>
       <circle cx="70" cy="70" r="64" fill="url(#bg_ll)"/>
-      <!-- 翡翠絲綢睡衣與大串鑰匙 -->
       <path d="M22 142 C26 96 114 96 118 142 Z" fill="#047857" stroke="#6ee7b7" stroke-width="2"/>
       <path d="M54 98 L70 116 L86 98" fill="none" stroke="#a7f3d0" stroke-width="3"/>
       <ellipse cx="36" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
       <ellipse cx="104" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-      <!-- 頭部與滿頭彩色髮捲 -->
       <circle cx="70" cy="62" r="27" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
       <rect x="43" y="26" width="15" height="12" rx="4" fill="#f43f5e" stroke="#881337" stroke-width="1.5"/>
       <rect x="62" y="23" width="16" height="12" rx="4" fill="#fbbf24" stroke="#92400e" stroke-width="1.5"/>
@@ -1086,14 +1353,12 @@ const AVATAR_CATALOG = [
         <radialGradient id="bg_ym" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#a855f7" stop-opacity="0.35"/><stop offset="100%" stop-color="#4c1d95" stop-opacity="0"/></radialGradient>
       </defs>
       <circle cx="70" cy="70" r="64" fill="url(#bg_ym)"/>
-      <!-- 白色禮服與紫領結 -->
       <path d="M22 142 C26 95 114 95 118 142 Z" fill="#f8fafc" stroke="#c084fc" stroke-width="2.2"/>
       <polygon points="58,102 70,110 58,118" fill="#7e22ce"/>
       <polygon points="82,102 70,110 82,118" fill="#7e22ce"/>
       <circle cx="70" cy="110" r="3.5" fill="#fbbf24"/>
       <ellipse cx="36" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
       <ellipse cx="104" cy="134" rx="12" ry="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-      <!-- 頭部與帥氣紫髮 -->
       <circle cx="70" cy="60" r="27" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
       <path d="M41 56 C40 24 102 24 99 56 C89 42 63 36 41 56 Z" fill="#581c87"/>
       <circle cx="59" cy="60" r="3" fill="#1e293b"/>
@@ -1108,12 +1373,10 @@ const AVATAR_CATALOG = [
         <radialGradient id="bg_up" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#fb923c" stop-opacity="0.35"/><stop offset="100%" stop-color="#9a3412" stop-opacity="0"/></radialGradient>
       </defs>
       <circle cx="70" cy="70" r="64" fill="url(#bg_up)"/>
-      <!-- 經典白背心與手搖葵扇 -->
       <path d="M24 142 C28 96 112 96 116 142 Z" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
       <path d="M44 98 L44 142 L96 142 L96 98 Q70 116 44 98 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
       <ellipse cx="36" cy="134" rx="12" ry="8.5" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
       <ellipse cx="104" cy="134" rx="12" ry="8.5" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
-      <!-- 慈祥笑臉 -->
       <circle cx="70" cy="61" r="27" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
       <path d="M44 48 Q70 32 96 48" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round"/>
       <path d="M53 60 Q59 55 65 60 M75 60 Q81 55 87 60" fill="none" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round"/>
@@ -1131,9 +1394,9 @@ let selectedAvatarId = localStorage.getItem('mj_avatar_id') || 'uncle_three';
 function renderAvatarPicker() {
   $('avatarPicker').innerHTML = AVATAR_CATALOG.map(a => `
     <button type="button" onclick="pickAvatar('${a.id}')"
-      class="p-1.5 rounded-xl border flex flex-col items-center gap-0.5 transition ${selectedAvatarId === a.id ? 'bg-amber-400/25 border-amber-400 text-amber-200' : 'bg-white/5 border-white/15 text-white/70 hover:bg-white/10'}">
-      <div class="w-12 h-12 overflow-hidden">${a.svg}</div>
-      <span class="text-[11px] font-bold">${a.label}</span>
+      class="p-1 rounded-xl border flex flex-col items-center gap-0.5 transition ${selectedAvatarId === a.id ? 'bg-amber-400/25 border-amber-400 text-amber-200' : 'bg-white/5 border-white/15 text-white/70 hover:bg-white/10'}">
+      <div class="w-10 h-10 overflow-hidden">${a.svg}</div>
+      <span class="text-[10px] font-bold">${a.label}</span>
     </button>
   `).join('');
 }
@@ -1479,6 +1742,12 @@ const remoteStreams = new Map();
 const speakingState = new Map();
 let zoomedVideoPlayerId = null;
 
+window.closeZoomedVideo = () => {
+  zoomedVideoPlayerId = null;
+  $('videoZoomBackdrop').classList.add('hidden');
+  if (gameState) renderState(gameState);
+};
+
 window.toggleVideoZoom = (targetPid) => {
   if (!targetPid) return;
   const hasVid = targetPid === playerId
@@ -1486,6 +1755,7 @@ window.toggleVideoZoom = (targetPid) => {
     : (remoteStreams.has(targetPid) && remoteStreams.get(targetPid).getVideoTracks().some(t => t.enabled));
   if (!hasVid) return;
   zoomedVideoPlayerId = (zoomedVideoPlayerId === targetPid) ? null : targetPid;
+  $('videoZoomBackdrop').classList.toggle('hidden', !zoomedVideoPlayerId);
   if (gameState) renderState(gameState);
 };
 
@@ -1558,6 +1828,7 @@ function cleanupAllWebRTC() {
   remoteStreams.clear();
   speakingState.clear();
   zoomedVideoPlayerId = null;
+  $('videoZoomBackdrop').classList.add('hidden');
   if (localStream) {
     localStream.getTracks().forEach(t => t.stop());
     localStream = null;
@@ -1571,12 +1842,12 @@ function cleanupAllWebRTC() {
 function updateMediaButtonsUI() {
   const micBtn = $('btnToggleMic');
   const camBtn = $('btnToggleCam');
-  micBtn.textContent = micEnabled ? '🎤 開麥中' : '🎤 關麥';
+  micBtn.textContent = micEnabled ? '🎤 開麥' : '🎤 關麥';
   micBtn.className = micEnabled
     ? 'px-2 py-1 rounded-lg bg-emerald-500 text-slate-950 border border-emerald-300 text-[11px] font-black shadow animate-pulse'
     : 'px-2 py-1 rounded-lg bg-white/15 border border-white/20 text-white text-[11px] font-black transition';
 
-  camBtn.textContent = camEnabled ? '📹 開鏡中' : '📹 關鏡';
+  camBtn.textContent = camEnabled ? '📹 開鏡' : '📹 關鏡';
   camBtn.className = camEnabled
     ? 'px-2 py-1 rounded-lg bg-sky-400 text-slate-950 border border-sky-200 text-[11px] font-black shadow'
     : 'px-2 py-1 rounded-lg bg-white/15 border border-white/20 text-white text-[11px] font-black transition';
@@ -1596,7 +1867,7 @@ async function ensureLocalStream(needAudio, needVideo) {
     if (!localStream || (wantAudio && !hasAudio) || (wantVideo && !hasVideo)) {
       const newStream = await navigator.mediaDevices.getUserMedia({
         audio: wantAudio ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true } : false,
-        video: wantVideo ? { width: { ideal: 240 }, height: { ideal: 240 }, facingMode: 'user' } : false
+        video: wantVideo ? { width: { ideal: 320 }, height: { ideal: 320 }, facingMode: 'user' } : false
       });
 
       if (localStream) {
@@ -1672,7 +1943,7 @@ socket.on('rtc_peer_left', ({ playerId: remotePid }) => {
   remoteStreams.delete(remotePid);
   const vid = document.getElementById(`rtc_vid_${remotePid}`);
   if (vid) vid.remove();
-  if (zoomedVideoPlayerId === remotePid) zoomedVideoPlayerId = null;
+  if (zoomedVideoPlayerId === remotePid) closeZoomedVideo();
   if (gameState) renderState(gameState);
 });
 
@@ -1720,7 +1991,7 @@ $('btnToggleCam').onclick = async () => {
   } else {
     camEnabled = false;
     if (localStream) localStream.getVideoTracks().forEach(t => { t.enabled = false; });
-    if (zoomedVideoPlayerId === playerId) zoomedVideoPlayerId = null;
+    if (zoomedVideoPlayerId === playerId) closeZoomedVideo();
   }
   updateMediaButtonsUI();
   socket.emit('rtc_media_status', { micOn: micEnabled, camOn: camEnabled });
@@ -1729,15 +2000,15 @@ $('btnToggleCam').onclick = async () => {
 
 $('btnSound').onclick = () => {
   soundOn = !soundOn;
-  $('btnSound').textContent = soundOn ? '🔊' : '🔇';
+  $('btnSound').textContent = soundOn ? '🔊 音效：開' : '🔇 音效：關';
 };
 $('btnVoice').onclick = () => {
   voiceOn = !voiceOn;
-  $('btnVoice').textContent = voiceOn ? '🗣️' : '🤐';
+  $('btnVoice').textContent = voiceOn ? '🗣️ 粵語語音：開' : '🤐 粵語語音：關';
 };
 $('btnVibrate').onclick = () => {
   vibrateOn = !vibrateOn;
-  $('btnVibrate').textContent = vibrateOn ? '📳' : '📴';
+  $('btnVibrate').textContent = vibrateOn ? '📳 震動：開' : '📴 震動：關';
   if (vibrateOn) triggerHaptic([30]);
 };
 
@@ -1767,11 +2038,38 @@ window.setAutoMode = (mode) => socket.emit('toggle_auto_play', { mode });
 $('btnAutoPlay').onclick = window.toggleAutoPlay;
 $('btnAutoWin').onclick = () => socket.emit('toggle_auto_win');
 
-$('btnQuickChat').onclick = () => $('quickChatDrawer').classList.toggle('hidden');
+$('btnQuickChat').onclick = () => {
+  const drawer = $('quickChatDrawer');
+  drawer.classList.toggle('hidden');
+  if (!drawer.classList.contains('hidden')) {
+    setTimeout(() => $('inputCustomChat').focus(), 60);
+  }
+};
+
 window.sendChatPhrase = (text) => {
-  socket.emit('send_chat_bubble', { text });
+  const clean = String(text || '').trim();
+  if (!clean) return;
+  socket.emit('send_chat_bubble', { text: clean });
   $('quickChatDrawer').classList.add('hidden');
 };
+
+function submitCustomChat() {
+  const input = $('inputCustomChat');
+  const txt = input.value.trim();
+  if (!txt) return;
+  socket.emit('send_chat_bubble', { text: txt });
+  input.value = '';
+  $('quickChatDrawer').classList.add('hidden');
+}
+
+$('btnSendCustomChat').onclick = submitCustomChat;
+$('inputCustomChat').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    submitCustomChat();
+  }
+});
+
 window.throwPropTo = (targetSeat, throwType) => {
   socket.emit('send_chat_bubble', { targetSeat, throwType });
   $('quickChatDrawer').classList.add('hidden');
@@ -1784,9 +2082,16 @@ $('btnSendDanmaku').onclick = () => {
     $('inputDanmaku').value = '';
   }
 };
+$('inputDanmaku').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    $('btnSendDanmaku').click();
+  }
+});
 
 $('btnStatsModal').onclick = () => {
   if (!gameState) return;
+  $('menuModal').classList.add('hidden');
   const rows = gameState.seats.map((s, idx) => {
     const st = (gameState.stats && gameState.stats[idx]) || { wins: 0, tsumo: 0, dealIns: 0, maxFan: 0 };
     return `
@@ -1805,12 +2110,75 @@ $('btnStatsModal').onclick = () => {
   $('statsModal').classList.remove('hidden');
 };
 
+$('btnRemainingModal').onclick = () => {
+  if (!gameState) return;
+  const visible = Array(34).fill(0);
+  (gameState.myHand || []).forEach(t => { if (t < 34) visible[t]++; });
+  (gameState.rivers || []).flat().forEach(t => { if (t < 34) visible[t]++; });
+  (gameState.melds || []).forEach(seatMelds => {
+    seatMelds.forEach(m => {
+      (m.tiles || []).forEach(t => { if (t >= 0 && t < 34) visible[t]++; });
+    });
+  });
+
+  const groups = [
+    { title: '萬子（1萬～9萬）', start: 0, end: 9 },
+    { title: '筒子（1筒～9筒）', start: 9, end: 18 },
+    { title: '索子（1索～9索）', start: 18, end: 27 },
+    { title: '風牌與三元牌', start: 27, end: 34 }
+  ];
+
+  $('remainingGridBody').innerHTML = groups.map(g => {
+    const items = [];
+    for (let t = g.start; t < g.end; t++) {
+      const left = Math.max(0, 4 - visible[t]);
+      const badgeCls = left === 0
+        ? 'bg-rose-950/90 text-rose-400 border-rose-500/50'
+        : left === 1
+          ? 'bg-amber-950/90 text-amber-300 border-amber-400/50'
+          : 'bg-emerald-950/90 text-emerald-300 border-emerald-400/40';
+      items.push(`
+        <div class="flex flex-col items-center p-1 rounded-lg bg-black/40 border border-white/10 ${left === 0 ? 'opacity-45' : ''}">
+          <span class="river-tile">${buildTileSVG(t)}</span>
+          <span class="mt-1 px-1.5 py-0.2 rounded border text-[10px] font-black ${badgeCls}">${left}張</span>
+        </div>`);
+    }
+    return `
+      <div>
+        <div class="font-bold text-amber-200 mb-1">${g.title}</div>
+        <div class="grid grid-cols-9 gap-1">${items.join('')}</div>
+      </div>`;
+  }).join('');
+
+  $('remainingModal').classList.remove('hidden');
+};
+
+$('btnHistoryModal').onclick = () => {
+  $('menuModal').classList.add('hidden');
+  const body = $('historyListBody');
+  if (roundHistoryList.length === 0) {
+    body.innerHTML = `<div class="text-center text-white/50 py-6">本場尚未有已完成牌局記錄</div>`;
+  } else {
+    body.innerHTML = roundHistoryList.map((item, i) => `
+      <div class="p-2.5 rounded-xl bg-white/10 border border-white/15 space-y-1">
+        <div class="flex justify-between items-center">
+          <span class="font-black text-amber-300">第 ${i + 1} 局 · ${item.roundLabel}</span>
+          <span class="text-[11px] text-white/50">${item.time}</span>
+        </div>
+        <div class="font-bold text-emerald-200">${item.headline}</div>
+        <div class="text-[11px] text-white/75">${item.sub}</div>
+      </div>
+    `).join('');
+  }
+  $('historyModal').classList.remove('hidden');
+};
+
 $('btnRefreshRooms').onclick = () => socket.emit('get_room_list');
 
 socket.on('room_list_update', (rooms) => {
   const box = $('activeRoomsList');
   if (!rooms || rooms.length === 0) {
-    box.innerHTML = `<div class="text-xs text-white/45 text-center py-3 bg-black/25 rounded-xl border border-white/10">目前尚無公開房間，可在下方建立新牌桌</div>`;
+    box.innerHTML = `<div class="text-xs text-white/45 text-center py-2.5 bg-black/25 rounded-xl border border-white/10">目前尚無公開房間，可在下方建立新牌桌</div>`;
     return;
   }
 
@@ -1823,15 +2191,15 @@ socket.on('room_list_update', (rooms) => {
       : '👀 觀戰';
 
     return `
-      <div class="p-2.5 rounded-xl bg-white/10 border border-white/15 flex justify-between items-center gap-2">
+      <div class="p-2 rounded-xl bg-white/10 border border-white/15 flex justify-between items-center gap-2">
         <div>
           <div class="flex items-center gap-1.5">
             <span class="font-mono font-black text-amber-300 text-sm">#${r.roomId}</span>
-            ${r.hasPassword ? '<span class="text-xs" title="需要密碼">🔒</span>' : ''}
+            ${r.hasPassword ? '<span class="text-xs">🔒</span>' : ''}
             ${statusTag}
           </div>
           <div class="text-[11px] text-white/70 mt-0.5">
-            房主：${r.hostName} · 真人 ${r.humanCount}/4 · 觀戰 ${r.spectatorCount || 0}人
+            房主：${r.hostName} · 真人 ${r.humanCount}/4
           </div>
         </div>
         <button type="button"
@@ -1868,6 +2236,8 @@ function submitJoin(targetSeat = -1, asSpectator = false) {
   prevMeldLens = [0, 0, 0, 0];
   seenBubbleIds = [0, 0, 0, 0];
   activeBubbles = [null, null, null, null];
+  roundHistoryList = [];
+  lastRecordedOverKey = '';
   requestScreenWakeLock();
   socket.emit('join_room', { roomId, password, isPrivate, playerId, playerName: name, avatarId: selectedAvatarId, targetSeat, asSpectator });
   setTimeout(() => socket.emit('rtc_request_peers'), 400);
@@ -1896,9 +2266,9 @@ socket.on('select_ai_seat', ({ roomId, roundText, aiSeats }) => {
 
   $('aiSeatList').innerHTML = aiSeats.map(item => `
     <button type="button" onclick="confirmTakeOver(${item.seat})"
-      class="w-full p-3 rounded-xl bg-white/10 hover:bg-amber-400/20 border border-white/15 hover:border-amber-400 flex justify-between items-center transition">
-      <div class="flex items-center gap-2.5 text-left">
-        <div class="w-11 h-11 overflow-hidden">${getAvatarSVG(item.avatarId)}</div>
+      class="w-full p-2.5 rounded-xl bg-white/10 hover:bg-amber-400/20 border border-white/15 hover:border-amber-400 flex justify-between items-center transition">
+      <div class="flex items-center gap-2 text-left">
+        <div class="w-10 h-10 overflow-hidden">${getAvatarSVG(item.avatarId)}</div>
         <div>
           <div class="font-black text-amber-300 text-sm">${item.wind}位 · ${item.name}</div>
           <div class="text-[11px] text-white/60">目前點數：${item.score.toLocaleString()} 點</div>
@@ -1913,6 +2283,7 @@ window.confirmTakeOver = (seatIdx) => submitJoin(seatIdx, false);
 
 $('btnLeave').onclick = () => {
   if (confirm('確定要離開牌桌嗎？')) {
+    $('menuModal').classList.add('hidden');
     cleanupAllWebRTC();
     socket.emit('leave_room');
     gameState = null;
@@ -1954,7 +2325,8 @@ $('btnDiscard').onclick = () => {
     socket.emit('discard_tile', { index: selectedIdx });
     selectedIdx = -1;
     highlightTileId = -1;
-    $('mobileMagnifier').classList.add('hidden');
+    hideMagnifier();
+    $('dragDiscardZone').classList.add('hidden');
   }
 };
 $('btnTsumo').onclick = () => socket.emit('declare_tsumo');
@@ -1996,10 +2368,9 @@ function hideMagnifier() {
   $('mobileMagnifier').classList.add('hidden');
 }
 
-// 渲染「坐在牌桌旁的卡通虛擬人物」＋「肩旁視訊畫中畫小窗」
 function buildSeatedCharacterHTML(seatIdx, seatInfo, isTurn, pot, bubbleHtml) {
   if (!seatInfo) {
-    return `<div class="px-3 py-1.5 rounded-full bg-black/55 border border-white/15 text-[11px] text-white/50">空位等待中</div>`;
+    return `<div class="px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-[10px] text-white/50">空位</div>`;
   }
   const pid = seatInfo.playerId || '';
   const isSpeaking = Boolean(speakingState.get(pid));
@@ -2011,10 +2382,10 @@ function buildSeatedCharacterHTML(seatIdx, seatInfo, isTurn, pot, bubbleHtml) {
       <div id="charVideoSlot_${seatIdx}"></div>
       <div class="seated-char-body">${getAvatarSVG(seatInfo.avatarId)}</div>
       <div class="char-nameplate">
-        <div class="text-[10px] sm:text-[11px] font-black text-amber-200 truncate max-w-[78px] sm:max-w-[96px]">
+        <div class="text-[10px] font-black text-amber-200 truncate max-w-[74px]">
           ${seatInfo.isHost ? '👑' : ''}${seatInfo.name}${seatInfo.isAuto ? '<span class="ml-0.5 px-1 rounded bg-amber-400 text-slate-950 text-[8px]">託</span>' : ''}
         </div>
-        <div class="text-[9px] sm:text-[10px] text-emerald-300 font-mono leading-none mt-0.5">
+        <div class="text-[9px] text-emerald-300 font-mono leading-none mt-0.5">
           ${gameState.scores[seatIdx].toLocaleString()}${pot > 0 ? `<span class="text-rose-400">(-${pot})</span>` : ''}
         </div>
       </div>
@@ -2071,11 +2442,10 @@ function renderState(state) {
         activeBubbles[s] = null;
         const el = document.getElementById(`bubble_${s}`);
         if (el) el.remove();
-      }, 2800);
+      }, 3200);
     }
   }
 
-  // 在重新渲染角色前，先把正在播放的 video 暫存回 mediaPool，避免被 innerHTML 銷毀
   document.querySelectorAll('.mahjong-felt video').forEach(v => $('rtcMediaPool').appendChild(v));
 
   gameState = state;
@@ -2094,37 +2464,37 @@ function renderState(state) {
 
   const alerts = state.dangerAlerts || [];
   $('dangerAlertBar').classList.toggle('hidden', alerts.length === 0);
-  $('dangerAlertBar').innerHTML = alerts.map(a =>
-    `<div class="px-2.5 py-1 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-[11px] font-black text-center animate-pulse">${a}</div>`
-  ).join('');
+  if (alerts.length > 0) {
+    $('dangerAlertBar').innerHTML = `<div class="px-2 py-0.5 rounded-lg bg-rose-950/90 border border-rose-500 text-rose-200 text-[10px] font-black text-center truncate">${alerts[0]}</div>`;
+  }
 
   const myIsAuto = Boolean(state.myIsAuto);
   $('autoBanner').classList.toggle('hidden', !myIsAuto);
   const autoBtn = $('btnAutoPlay');
   if (myIsAuto) {
     autoBtn.textContent = '🤖 託管中';
-    autoBtn.className = 'px-2.5 py-1.5 rounded-lg bg-amber-400 text-slate-950 border border-amber-200 text-xs font-black shadow animate-pulse';
+    autoBtn.className = 'px-2 py-1 rounded-lg bg-amber-400 text-slate-950 border border-amber-200 text-[11px] font-black shadow animate-pulse';
     ['defend', 'balanced', 'attack'].forEach(m => {
       const btn = $(`btnMode${m[0].toUpperCase() + m.slice(1)}`);
-      if (btn) btn.className = `px-2 py-1 rounded text-[11px] font-black ${state.myAutoMode === m ? 'bg-amber-300 text-slate-950' : 'bg-black/30 text-white/75'}`;
+      if (btn) btn.className = `px-1.5 py-0.5 rounded text-[10px] font-black ${state.myAutoMode === m ? 'bg-amber-300 text-slate-950' : 'bg-black/30 text-white/75'}`;
     });
   } else {
     autoBtn.textContent = '🤖 託管';
-    autoBtn.className = 'px-2.5 py-1.5 rounded-lg bg-white/15 active:bg-white/30 text-emerald-200 border border-white/20 text-xs font-black transition';
+    autoBtn.className = 'px-2 py-1 rounded-lg bg-white/15 active:bg-white/30 text-emerald-200 border border-white/20 text-[11px] font-black transition';
   }
 
   const autoWinBtn = $('btnAutoWin');
   autoWinBtn.textContent = state.myAutoWin ? '⚡ 自動胡：開' : '⚡ 自動胡：關';
   autoWinBtn.className = state.myAutoWin
-    ? 'px-2.5 py-1.5 rounded-lg bg-rose-500 text-white border border-rose-300 text-xs font-black shadow'
-    : 'px-2.5 py-1.5 rounded-lg bg-white/15 active:bg-white/30 text-white/75 border border-white/20 text-xs font-bold';
+    ? 'px-2 py-1 rounded-lg bg-rose-500 text-white border border-rose-300 text-[11px] font-black shadow'
+    : 'px-2 py-1 rounded-lg bg-white/15 active:bg-white/30 text-white/75 border border-white/20 text-[11px] font-bold';
 
   $('propTargetRow').innerHTML = `<span>丟道具：</span>` + state.seats.map((s, idx) => {
     if (!s || idx === me) return '';
-    return `<span class="inline-flex items-center gap-1 bg-white/10 px-2 py-1 rounded">
+    return `<span class="inline-flex items-center gap-1 bg-white/10 px-1.5 py-0.5 rounded">
       <b>${s.name}</b>
-      <button type="button" onclick="throwPropTo(${idx}, 'tea')" class="text-base">🍵</button>
-      <button type="button" onclick="throwPropTo(${idx}, 'clock')" class="text-base">⏰</button>
+      <button type="button" onclick="throwPropTo(${idx}, 'tea')" class="text-sm">🍵</button>
+      <button type="button" onclick="throwPropTo(${idx}, 'clock')" class="text-sm">⏰</button>
     </span>`;
   }).join('');
 
@@ -2164,7 +2534,7 @@ function renderState(state) {
 
     const showOpenTiles = (state.isSpectator || state.phase === 'over') && state.allHandsRevealed && state.allHandsRevealed[s];
     const backs = showOpenTiles
-      ? `<div class="flex flex-wrap justify-center gap-0.5 my-0.5 max-w-[110px] sm:max-w-none">${state.allHandsRevealed[s].map(t => `<span class="opp-meld-tile">${buildTileSVG(t)}</span>`).join('')}</div>`
+      ? `<div class="flex flex-wrap justify-center gap-0.5 my-0.5 max-w-[105px] sm:max-w-none">${state.allHandsRevealed[s].map(t => `<span class="opp-meld-tile">${buildTileSVG(t)}</span>`).join('')}</div>`
       : sideDir
         ? `<div class="flex flex-col items-center my-0.5">${'<span class="side-back"></span>'.repeat(Math.min(13, state.handCounts[s]))}</div>`
         : `<div class="flex justify-center flex-wrap">${'<span class="stand-back"></span>'.repeat(Math.min(13, state.handCounts[s]))}</div>`;
@@ -2187,10 +2557,10 @@ function renderState(state) {
 
     const b = activeBubbles[s];
     const bubblePos = sideDir === 'left'
-      ? 'left: 76px; top: 8px;'
+      ? 'left: 62px; top: 4px;'
       : sideDir === 'right'
-        ? 'right: 76px; top: 8px;'
-        : 'top: 52px; left: 50%; transform: translateX(-50%);';
+        ? 'right: 62px; top: 4px;'
+        : 'top: 42px; left: 50%; transform: translateX(-50%);';
     const bubbleHtml = b ? `<div id="bubble_${s}" class="speech-bubble" style="${bubblePos}">${b.text}</div>` : '';
 
     const charHtml = buildSeatedCharacterHTML(s, info, isTurn, pot, bubbleHtml);
@@ -2207,12 +2577,11 @@ function renderState(state) {
   $('seatLeft').innerHTML = renderOpp(leftSeat, 'left');
   $('seatRight').innerHTML = renderOpp(rightSeat, 'right');
 
-  // 渲染自家坐在左下角的卡通人物
   const myInfo = state.seats[me];
   const myPot = (state.laZhuangPot && state.laZhuangPot[me]) || 0;
   const myBubble = activeBubbles[me];
   const myBubbleHtml = myBubble
-    ? `<div id="bubble_${me}" class="speech-bubble" style="bottom: 72px; left: 12px;">${myBubble.text}</div>`
+    ? `<div id="bubble_${me}" class="speech-bubble" style="bottom: 66px; left: 10px;">${myBubble.text}</div>`
     : '';
   const isMyTurnNow = state.phase === 'discard' && state.turn === me;
   $('selfCornerSeat').innerHTML = buildSeatedCharacterHTML(
@@ -2223,7 +2592,6 @@ function renderState(state) {
     myBubbleHtml
   );
 
-  // 為四個座位掛載即時視訊小窗（如有開啟鏡頭）
   [me, rightSeat, topSeat, leftSeat].forEach(s => {
     attachVideoPipIfActive($(`charVideoSlot_${s}`), state.seats[s]);
   });
@@ -2293,18 +2661,24 @@ function renderState(state) {
     }
     $('waitInfoBar').classList.remove('hidden');
     $('waitTilesList').innerHTML = waits.map(w =>
-      `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/50 border border-amber-400/40 text-amber-200 font-bold">
+      `<span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-black/50 border border-amber-400/40 text-amber-200 font-bold">
         ${TILE_NAMES[w.tile]} <small class="text-emerald-300">(剩${w.left})</small>
       </span>`
     ).join('');
   }
   updateWaitBar();
 
+  // 防手誤拖牌出牌互動（直屏與橫屏皆適用，需拖曳超過門檻線放開才出牌）
+  const isLandscapeMobile = window.innerHeight <= 540 && window.innerWidth > window.innerHeight;
+  const DRAG_DISCARD_THRESHOLD = isLandscapeMobile ? 54 : 78;
+
   document.querySelectorAll('#myHandArea .tile').forEach(btn => {
     const idx = Number(btn.dataset.idx);
     const tileId = state.myHand[idx];
+    let touchStartX = 0;
     let touchStartY = 0;
-    let isSwiping = false;
+    let isDraggingOut = false;
+    let armedToDiscard = false;
 
     const selectThisTile = () => {
       selectedIdx = idx;
@@ -2319,7 +2693,8 @@ function renderState(state) {
 
     const fireDiscard = () => {
       hideMagnifier();
-      triggerHaptic([25]);
+      $('dragDiscardZone').classList.add('hidden');
+      triggerHaptic([30]);
       socket.emit('discard_tile', { index: idx });
       selectedIdx = -1;
       highlightTileId = -1;
@@ -2327,22 +2702,45 @@ function renderState(state) {
 
     btn.addEventListener('touchstart', (e) => {
       if (myIsAuto || !isMyDiscard) return;
-      touchStartY = e.touches[0].clientY;
-      isSwiping = false;
-      triggerHaptic([12]);
+      const t = e.touches[0];
+      touchStartX = t.clientX;
+      touchStartY = t.clientY;
+      isDraggingOut = false;
+      armedToDiscard = false;
+      triggerHaptic([10]);
       showMagnifier(tileId);
       if (selectedIdx !== idx) selectThisTile();
     }, { passive: true });
 
     btn.addEventListener('touchmove', (e) => {
       if (myIsAuto || !isMyDiscard) return;
-      const touch = e.touches[0];
-      const dy = touchStartY - touch.clientY;
-      if (dy > 20) {
-        isSwiping = true;
-        btn.style.transform = `translateY(${-Math.min(dy, 55)}px) scale(1.08)`;
-      } else {
-        const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
+      const t = e.touches[0];
+      const dx = t.clientX - touchStartX;
+      const dy = touchStartY - t.clientY;
+
+      if (dy > 16) {
+        isDraggingOut = true;
+        btn.classList.add('dragging-active');
+        btn.style.transform = `translate(${dx * 0.45}px, ${-Math.min(dy, 135)}px) scale(1.12)`;
+
+        const zone = $('dragDiscardZone');
+        const zoneText = $('dragZoneText');
+        zone.classList.remove('hidden');
+
+        if (dy >= DRAG_DISCARD_THRESHOLD) {
+          if (!armedToDiscard) triggerHaptic([18]);
+          armedToDiscard = true;
+          btn.classList.add('dragging-ready');
+          zone.classList.add('zone-armed');
+          zoneText.textContent = `🔥 放開立即打出【${TILE_NAMES[tileId]}】`;
+        } else {
+          armedToDiscard = false;
+          btn.classList.remove('dragging-ready');
+          zone.classList.remove('zone-armed');
+          zoneText.textContent = '⬆️ 繼續向上拖過此線放開出牌（向下放開取消）';
+        }
+      } else if (!isDraggingOut) {
+        const targetEl = document.elementFromPoint(t.clientX, t.clientY);
         const tileBtn = targetEl && targetEl.closest('.tile');
         if (tileBtn && tileBtn.dataset.idx !== undefined) {
           const hoverIdx = Number(tileBtn.dataset.idx);
@@ -2358,19 +2756,32 @@ function renderState(state) {
       }
     }, { passive: true });
 
-    btn.addEventListener('touchend', (e) => {
+    btn.addEventListener('touchend', () => {
       if (myIsAuto || !isMyDiscard) return;
+      btn.classList.remove('dragging-active', 'dragging-ready');
       btn.style.transform = '';
-      const endY = e.changedTouches[0].clientY;
-      const dy = touchStartY - endY;
+      $('dragDiscardZone').classList.add('hidden');
+      $('dragDiscardZone').classList.remove('zone-armed');
       hideMagnifier();
-      if (dy > 32) {
+
+      if (isDraggingOut && armedToDiscard) {
         fireDiscard();
       }
+      isDraggingOut = false;
+      armedToDiscard = false;
+    });
+
+    btn.addEventListener('touchcancel', () => {
+      btn.classList.remove('dragging-active', 'dragging-ready');
+      btn.style.transform = '';
+      $('dragDiscardZone').classList.add('hidden');
+      hideMagnifier();
+      isDraggingOut = false;
+      armedToDiscard = false;
     });
 
     btn.onclick = () => {
-      if (myIsAuto || !isMyDiscard || isSwiping) return;
+      if (myIsAuto || !isMyDiscard || isDraggingOut) return;
       if (selectedIdx === idx) {
         fireDiscard();
       } else {
@@ -2381,7 +2792,7 @@ function renderState(state) {
 
   const selfKans = (isMyDiscard && state.selfKanOptions) ? state.selfKanOptions : [];
   $('selfKanBtns').innerHTML = selfKans.map(k =>
-    `<button type="button" onclick="declareSelfKan('${k.type}', ${k.tile})" class="px-3.5 py-2 rounded-xl bg-sky-400 text-slate-950 font-black shadow text-xs">
+    `<button type="button" onclick="declareSelfKan('${k.type}', ${k.tile})" class="px-3 py-1.5 rounded-xl bg-sky-400 text-slate-950 font-black shadow text-xs">
       ${k.type === 'ankan' ? '暗槓' : '加槓'} ${TILE_NAMES[k.tile]}
     </button>`
   ).join('');
@@ -2393,7 +2804,7 @@ function renderState(state) {
   if (claim && claim.chiCombos && claim.chiCombos.length > 1) {
     $('chiOptions').innerHTML = claim.chiCombos.map((combo, idx) => {
       const allThree = [...combo, claim.tile].sort((a, b) => a - b);
-      return `<button type="button" onclick="pickChiCombo(${idx})" class="inline-flex items-center gap-1 p-1.5 rounded-lg bg-white/10 active:bg-amber-400/30 border border-white/20">
+      return `<button type="button" onclick="pickChiCombo(${idx})" class="inline-flex items-center gap-1 p-1 rounded-lg bg-white/10 active:bg-amber-400/30 border border-white/20">
         ${allThree.map(t => `<span class="river-tile">${buildTileSVG(t)}</span>`).join('')}
       </button>`;
     }).join('');
@@ -2427,6 +2838,18 @@ function renderState(state) {
     $('resHeadline').textContent = state.result.headline;
     $('resSub').textContent = state.result.sub;
 
+    const overKey = `${state.roundWind}_${state.dealer}_${state.honba}_${state.result.headline}`;
+    if (overKey !== lastRecordedOverKey) {
+      lastRecordedOverKey = overKey;
+      const nowStr = new Date().toTimeString().slice(0, 5);
+      roundHistoryList.unshift({
+        roundLabel: `${WINDS[state.roundWind]}圈${WINDS[state.dealer]}局`,
+        headline: state.result.headline,
+        sub: state.result.sub,
+        time: nowStr
+      });
+    }
+
     if (state.result.winnerSeat !== undefined && state.result.winTile !== undefined) {
       $('resWinningHandBox').classList.remove('hidden');
       const melds = state.result.winnerMelds || [];
@@ -2445,7 +2868,7 @@ function renderState(state) {
           </div>`
         : '';
 
-      const winTileHtml = `<span class="win-showcase-tile winning-tile ml-1.5" title="和了牌：${TILE_NAMES[winTile]}">${buildTileSVG(winTile)}</span>`;
+      const winTileHtml = `<span class="win-showcase-tile winning-tile ml-1" title="和了牌：${TILE_NAMES[winTile]}">${buildTileSVG(winTile)}</span>`;
 
       $('resWinningTilesRow').innerHTML = `${meldsHtml}${standingHtml}${winTileHtml}`;
     } else {
@@ -2463,7 +2886,7 @@ function renderState(state) {
         if (idx === state.result.winnerSeat) return '';
         return `
           <div>
-            <div class="text-[11px] font-black text-amber-300 mb-1">${s ? s.name : WINDS[idx] + '家'}（${WINDS[(idx - state.dealer + 4) % 4]}家）：</div>
+            <div class="text-[11px] font-black text-amber-300 mb-0.5">${s ? s.name : WINDS[idx] + '家'}（${WINDS[(idx - state.dealer + 4) % 4]}家）：</div>
             <div class="flex flex-wrap gap-0.5">
               ${(state.allHandsRevealed[idx] || []).map(t => `<span class="river-tile">${buildTileSVG(t)}</span>`).join('')}
             </div>
