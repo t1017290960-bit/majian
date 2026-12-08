@@ -28,6 +28,7 @@ const AVATAR_POOL = [
 ];
 
 const rooms = new Map();
+const disconnectTimers = new Map(); // playerId -> timeoutId (15秒重連寬限期)
 
 // ==================== 2. 牌型與香港麻將番數引擎 ====================
 function createFullDeck() {
@@ -327,6 +328,7 @@ function getSharedRoomPayload(room) {
     seats: room.seats.map(s => s ? {
       playerId: s.playerId, name: s.name, avatarId: s.avatarId,
       isAi: s.isAi, isHost: s.isHost, isAuto: s.isAuto,
+      reconnecting: Boolean(s.reconnecting),
       micOn: s.micOn, camOn: s.camOn
     } : null),
     waitingList: room.waitingList.map(w => ({ playerId: w.playerId, name: w.name, avatarId: w.avatarId })),
@@ -574,7 +576,6 @@ function checkAllClaimsResolved(room) {
     if (pc.options[s] && !pc.responses[s]) return false;
   }
 
-  // 1. 截胡優先（依逆時針順序）
   for (let offset = 1; offset <= 3; offset++) {
     const s = (pc.fromSeat + offset) % 4;
     if (pc.responses[s]?.action === 'ron') {
@@ -583,7 +584,6 @@ function checkAllClaimsResolved(room) {
     }
   }
 
-  // 2. 碰 / 明槓優先
   for (let offset = 1; offset <= 3; offset++) {
     const s = (pc.fromSeat + offset) % 4;
     const act = pc.responses[s]?.action;
@@ -606,7 +606,6 @@ function checkAllClaimsResolved(room) {
     }
   }
 
-  // 3. 上家吃牌
   const nextSeat = (pc.fromSeat + 1) % 4;
   if (pc.responses[nextSeat]?.action === 'chi') {
     const combo = pc.responses[nextSeat].combo;
@@ -741,6 +740,7 @@ function seatPlayerIntoSlot(room, seatIdx, playerObj) {
     isHost: oldSeat ? oldSeat.isHost : !hasHostAlready,
     isAuto: false,
     autoWin: false,
+    reconnecting: false,
     micOn: false,
     camOn: false
   };
@@ -751,26 +751,76 @@ function seatPlayerIntoSlot(room, seatIdx, playerObj) {
   if (room.phase === 'discard' && room.turn === seatIdx) scheduleTurn(room);
 }
 
-// ==================== 5. Socket.IO 即時連線、等候室與 WebRTC 信令 ====================
+// 真正執行離開房間清理（主動按離開按鈕，或重整超過15秒未重連）
+function finalizePlayerLeave(roomId, playerId) {
+  const room = rooms.get(roomId);
+  if (!room) return;
+  io.to(roomId).emit('rtc_peer_left', { playerId });
+  room.spectators = room.spectators.filter(sp => sp.playerId !== playerId);
+  room.waitingList = room.waitingList.filter(w => w.playerId !== playerId);
+
+  const mySeat = room.seats.findIndex(s => s && s.playerId === playerId);
+  if (mySeat !== -1) {
+    const leaving = room.seats[mySeat];
+    room.seats[mySeat] = room.phase === 'lobby' ? null : {
+      ...leaving, socketId: null, isAi: true, isAuto: true, reconnecting: false, micOn: false, camOn: false, name: `${leaving.name}(代打)`
+    };
+    if (leaving.isHost) {
+      const nextHuman = room.seats.find(s => s && !s.isAi);
+      if (nextHuman) nextHuman.isHost = true;
+    }
+    if (room.seats.filter(s => s && !s.isAi).length === 0 && room.spectators.length === 0) {
+      clearTimers(room);
+      rooms.delete(room.roomId);
+    } else {
+      if (room.phase === 'discard' && room.turn === mySeat) scheduleTurn(room);
+      broadcastState(room);
+    }
+  } else {
+    broadcastState(room);
+  }
+  broadcastRoomList();
+}
+
+// ==================== 5. Socket.IO 即時連線、斷線重連與 WebRTC 信令 ====================
 io.on('connection', (socket) => {
   socket.emit('room_list_update', getPublicRoomList());
 
   socket.on('get_room_list', () => socket.emit('room_list_update', getPublicRoomList()));
 
-  socket.on('join_room', ({ roomId, password, isPrivate, playerId, playerName, avatarId, asSpectator, requestWait }) => {
+  socket.on('join_room', ({ roomId, password, isPrivate, playerId, playerName, avatarId, asSpectator, requestWait, isReconnect }) => {
     if (!/^\d{6}$/.test(roomId)) return socket.emit('error_msg', '房號必須為 6 位數字');
 
     let room = rooms.get(roomId);
     if (!room) {
+      if (isReconnect) return socket.emit('reconnect_expired');
       room = createRoom(roomId, password || '', Boolean(isPrivate));
       rooms.set(roomId, room);
-    } else if (room.password && room.password !== (password || '')) {
+    } else if (!isReconnect && room.password && room.password !== (password || '')) {
       return socket.emit('error_msg', '房間密碼錯誤！');
+    }
+
+    // 取消斷線寬限期倒數（重新載入成功連回）
+    if (disconnectTimers.has(playerId)) {
+      clearTimeout(disconnectTimers.get(playerId));
+      disconnectTimers.delete(playerId);
     }
 
     socket.join(roomId);
     socket.roomId = roomId;
     socket.playerId = playerId;
+
+    // 檢查是否原本就坐在牌桌上（重新載入秒速恢復原位）
+    let existingSeatIdx = room.seats.findIndex(s => s && s.playerId === playerId);
+    if (existingSeatIdx !== -1) {
+      const seat = room.seats[existingSeatIdx];
+      seat.socketId = socket.id;
+      seat.reconnecting = false;
+      if (playerName) seat.name = playerName;
+      if (avatarId) seat.avatarId = avatarId;
+      broadcastState(room);
+      return broadcastRoomList();
+    }
 
     if (asSpectator || requestWait) {
       room.spectators = room.spectators.filter(sp => sp.playerId !== playerId);
@@ -784,13 +834,9 @@ io.on('connection', (socket) => {
       return broadcastRoomList();
     }
 
-    let seatIdx = room.seats.findIndex(s => s && s.playerId === playerId);
-    if (seatIdx === -1) {
-      seatIdx = room.seats.findIndex(s => s === null);
-      if (seatIdx === -1) seatIdx = room.seats.findIndex(s => s && s.isAi);
-    }
+    let seatIdx = room.seats.findIndex(s => s === null);
+    if (seatIdx === -1) seatIdx = room.seats.findIndex(s => s && s.isAi);
 
-    // 4個座位皆為真人已滿：自動進入等候室並通知房主
     if (seatIdx === -1) {
       room.spectators = room.spectators.filter(sp => sp.playerId !== playerId);
       room.spectators.push({ playerId, socketId: socket.id, name: playerName, avatarId });
@@ -1030,38 +1076,41 @@ io.on('connection', (socket) => {
     }
   });
 
-  const handleLeave = () => {
-    const room = rooms.get(socket.roomId);
-    if (!room) return;
-    socket.to(room.roomId).emit('rtc_peer_left', { playerId: socket.playerId });
-    room.spectators = room.spectators.filter(sp => sp.socketId !== socket.id);
-    room.waitingList = room.waitingList.filter(w => w.socketId !== socket.id);
+  // 主動按「離開牌桌」：立即退房不保留
+  socket.on('leave_room', () => {
+    const { roomId, playerId } = socket;
+    if (!roomId || !playerId) return;
+    if (disconnectTimers.has(playerId)) {
+      clearTimeout(disconnectTimers.get(playerId));
+      disconnectTimers.delete(playerId);
+    }
+    socket.leave(roomId);
+    socket.roomId = null;
+    finalizePlayerLeave(roomId, playerId);
+  });
 
-    const mySeat = room.seats.findIndex(s => s && s.socketId === socket.id);
-    if (mySeat !== -1) {
-      const leaving = room.seats[mySeat];
-      room.seats[mySeat] = room.phase === 'lobby' ? null : {
-        ...leaving, socketId: null, isAi: true, isAuto: true, micOn: false, camOn: false, name: `${leaving.name}(代打)`
-      };
-      if (leaving.isHost) {
-        const nextHuman = room.seats.find(s => s && !s.isAi);
-        if (nextHuman) nextHuman.isHost = true;
-      }
-      if (room.seats.filter(s => s && !s.isAi).length === 0 && room.spectators.length === 0) {
-        clearTimers(room);
-        rooms.delete(room.roomId);
-      } else {
-        if (room.phase === 'discard' && room.turn === mySeat) scheduleTurn(room);
-        broadcastState(room);
-      }
-    } else {
+  // 重新載入或網路短暫斷開：保留座位 15 秒等待重連，不算離開房間
+  socket.on('disconnect', () => {
+    const { roomId, playerId } = socket;
+    if (!roomId || !playerId) return;
+    const room = rooms.get(roomId);
+    if (!room) return;
+
+    const seat = room.seats.find(s => s && s.playerId === playerId);
+    if (seat) {
+      seat.reconnecting = true;
+      seat.camOn = false;
+      seat.micOn = false;
       broadcastState(room);
     }
-    broadcastRoomList();
-  };
 
-  socket.on('leave_room', handleLeave);
-  socket.on('disconnect', handleLeave);
+    if (disconnectTimers.has(playerId)) clearTimeout(disconnectTimers.get(playerId));
+    const timer = setTimeout(() => {
+      disconnectTimers.delete(playerId);
+      finalizePlayerLeave(roomId, playerId);
+    }, 15000);
+    disconnectTimers.set(playerId, timer);
+  });
 });
 
 const PORT = process.env.PORT || 3000;
