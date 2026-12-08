@@ -193,7 +193,6 @@ function evaluateHongKongYaku(room, seat, hand, melds, isTsumo, extraFlags = {})
     }
 
     const counts = getCounts(allTiles);
-    // 三元牌
     let dragonPons = 0, dragonPairs = 0;
     [31, 32, 33].forEach((d, idx) => {
       const names = ['紅中', '發財', '白板'];
@@ -203,7 +202,6 @@ function evaluateHongKongYaku(room, seat, hand, melds, isTsumo, extraFlags = {})
     if (dragonPons === 3) yaku.push({ name: '大三元（例牌）', fan: room.maxFan });
     else if (dragonPons === 2 && dragonPairs === 1) yaku.push({ name: '小三元', fan: 5 });
 
-    // 風牌
     let windPons = 0, windPairs = 0;
     [27, 28, 29, 30].forEach((w, idx) => {
       if (counts[w] >= 3) {
@@ -216,7 +214,6 @@ function evaluateHongKongYaku(room, seat, hand, melds, isTsumo, extraFlags = {})
     else if (windPons === 3 && windPairs === 1) yaku.push({ name: '小四喜', fan: 6 });
   }
 
-  // 花牌計番
   if (flowers.length === 0) {
     yaku.push({ name: '無花', fan: 1 });
   } else {
@@ -243,7 +240,6 @@ function evaluateHongKongYaku(room, seat, hand, melds, isTsumo, extraFlags = {})
 function calcHongKongPoints(fan, mode) {
   if (fan <= 0) return 1;
   if (mode === 'full') return Math.pow(2, fan);
-  // 半辣上：3番=8, 4番=16, 5番=24, 6番=32, 7番=48, 8番=64, 9番=96, 10番=128...
   if (fan <= 4) return Math.pow(2, fan);
   const base = Math.pow(2, Math.floor(fan / 2) + 2);
   return fan % 2 === 1 ? base * 1.5 : base;
@@ -294,7 +290,6 @@ function addLog(room, msg) {
 function setBubble(room, seat, text) {
   const id = room.bubbleSeq++;
   room.bubbles[seat] = { id, text };
-  // 3.2 秒後在後端自動清除，確保重連或後續更新絕不會重複彈出舊氣泡
   setTimeout(() => {
     if (room.bubbles[seat] && room.bubbles[seat].id === id) {
       room.bubbles[seat] = null;
@@ -395,11 +390,14 @@ function broadcastState(room) {
       maxFan: room.maxFan,
       scoringMode: room.scoringMode,
       seats: room.seats.map(s => s ? {
+        playerId: s.playerId,
         name: s.name,
         avatarId: s.avatarId,
         isAi: s.isAi,
         isAuto: Boolean(s.isAuto),
-        isHost: s.playerId === room.hostPlayerId
+        isHost: s.playerId === room.hostPlayerId,
+        micOn: Boolean(s.micOn),
+        camOn: Boolean(s.camOn)
       } : null),
       scores: room.scores,
       laZhuangPot: room.laZhuangPot,
@@ -553,7 +551,6 @@ function finishWin(room, winnerSeat, loserSeat, winTile, isTsumo, extraFlags = {
 
   addLog(room, `🏆 ${subText}`);
 
-  // 輪莊或連莊推進
   if (winnerSeat === room.dealer) {
     room.honba++;
   } else {
@@ -607,16 +604,13 @@ function checkClaimsAfterDiscard(room, discardSeat, tile) {
     const counts = getCounts(hand);
     const opt = { tile, ron: false, pon: false, kan: false, chiCombos: [] };
 
-    // 檢查食胡
     if (canWin([...hand, tile], room.melds[s])) {
       const evalRes = evaluateHongKongYaku(room, s, [...hand, tile], room.melds[s], false, { lastTile: room.deck.length <= 14 });
       if (evalRes.totalFan >= room.minFan) opt.ron = true;
     }
-    // 檢查碰與明槓
     if (counts[tile] >= 2) opt.pon = true;
     if (counts[tile] >= 3 && room.deck.length > 14) opt.kan = true;
 
-    // 僅下家可吃牌
     if (offset === 1 && tile < 27) {
       const r = tile % 9;
       if (r >= 2 && counts[tile - 2] > 0 && counts[tile - 1] > 0) opt.chiCombos.push([tile - 2, tile - 1]);
@@ -639,7 +633,6 @@ function checkClaimsAfterDiscard(room, discardSeat, tile) {
   room.pendingClaims = claims;
   room.claimDecisions = {};
 
-  // 自動處理 AI 或開啟自動胡牌的玩家
   Object.keys(claims).forEach(seatStr => {
     const s = Number(seatStr);
     const seatObj = room.seats[s];
@@ -676,7 +669,6 @@ function resolveAllClaims(room) {
   const { seat: discardSeat, tile } = room.lastDiscard;
   const decisions = room.claimDecisions || {};
 
-  // 優先順序：截胡/食胡 > 碰/明槓 > 吃
   for (let offset = 1; offset <= 3; offset++) {
     const s = (discardSeat + offset) % 4;
     if (decisions[s]?.action === 'ron') {
@@ -791,7 +783,6 @@ function scheduleTurnAction(room) {
   const seatObj = room.seats[seat];
   if (!seatObj) return;
 
-  // 檢查自動自摸
   const canTsumo = canWin(room.hands[seat], room.melds[seat]) &&
     evaluateHongKongYaku(room, seat, room.hands[seat], room.melds[seat], true, { kongBloom: room.justDrewFromKong }).totalFan >= room.minFan;
 
@@ -848,13 +839,13 @@ io.on('connection', (socket) => {
       return;
     }
 
-    // 斷線重連原座位
     let seatIdx = room.seats.findIndex(s => s && !s.isAi && s.playerId === playerId);
     if (seatIdx >= 0) {
       room.seats[seatIdx].socketId = socket.id;
       room.seats[seatIdx].name = playerName;
       room.seats[seatIdx].avatarId = avatarId;
       broadcastState(room);
+      socket.to(roomId).emit('rtc_peer_ready', { playerId });
       return;
     }
 
@@ -864,14 +855,14 @@ io.on('connection', (socket) => {
         socket.emit('room_full_spectate');
         return;
       }
-      room.seats[seatIdx] = { playerId, name: playerName, avatarId, socketId: socket.id, isAi: false, isAuto: false, autoWin: false };
+      room.seats[seatIdx] = { playerId, name: playerName, avatarId, socketId: socket.id, isAi: false, isAuto: false, autoWin: false, micOn: false, camOn: false };
       addLog(room, `👋 ${playerName} 入座【${WINDS[seatIdx]}】位`);
       broadcastState(room);
       broadcastRoomList();
+      socket.to(roomId).emit('rtc_peer_ready', { playerId });
       return;
     }
 
-    // 對局進行中：允許接管電腦座位
     const aiSeats = [];
     room.seats.forEach((s, idx) => {
       if (s && s.isAi) {
@@ -885,10 +876,11 @@ io.on('connection', (socket) => {
     }
 
     if (targetSeat >= 0 && room.seats[targetSeat]?.isAi) {
-      room.seats[targetSeat] = { playerId, name: playerName, avatarId, socketId: socket.id, isAi: false, isAuto: false, autoWin: false };
+      room.seats[targetSeat] = { playerId, name: playerName, avatarId, socketId: socket.id, isAi: false, isAuto: false, autoWin: false, micOn: false, camOn: false };
       addLog(room, `🔄 ${playerName} 接管了【${WINDS[targetSeat]}】位！`);
       broadcastState(room);
       broadcastRoomList();
+      socket.to(roomId).emit('rtc_peer_ready', { playerId });
       return;
     }
 
@@ -897,6 +889,37 @@ io.on('connection', (socket) => {
       roundText: `${WINDS[room.roundWind]}圈${WINDS[room.dealer]}局`,
       aiSeats
     });
+  });
+
+  // ==================== WebRTC 語音與視訊信令轉發 ====================
+  socket.on('rtc_media_status', ({ micOn, camOn }) => {
+    const room = rooms.get(socket.data?.roomId);
+    if (!room) return;
+    const seat = room.seats.findIndex(s => s && !s.isAi && s.playerId === socket.data.playerId);
+    if (seat >= 0) {
+      room.seats[seat].micOn = Boolean(micOn);
+      room.seats[seat].camOn = Boolean(camOn);
+      broadcastState(room);
+    }
+  });
+
+  socket.on('rtc_signal', ({ targetPlayerId, signal }) => {
+    const room = rooms.get(socket.data?.roomId);
+    if (!room) return;
+    const fromPlayerId = socket.data.playerId;
+    const targetSeat = room.seats.find(s => s && !s.isAi && s.playerId === targetPlayerId);
+    const targetSpec = room.spectators.find(sp => sp.playerId === targetPlayerId);
+    const destSocketId = targetSeat?.socketId || targetSpec?.socketId;
+    if (destSocketId) {
+      io.to(destSocketId).emit('rtc_signal', { fromPlayerId, signal });
+    }
+  });
+
+  socket.on('rtc_request_peers', () => {
+    const room = rooms.get(socket.data?.roomId);
+    if (!room) return;
+    const fromPlayerId = socket.data.playerId;
+    socket.to(room.roomId).emit('rtc_peer_ready', { playerId: fromPlayerId });
   });
 
   socket.on('update_rules', ({ minFan, maxFan, scoringMode }) => {
@@ -1040,6 +1063,7 @@ io.on('connection', (socket) => {
     const room = rooms.get(roomId);
     if (!room) return;
     socket.leave(roomId);
+    socket.to(roomId).emit('rtc_peer_left', { playerId });
     room.spectators = room.spectators.filter(sp => sp.playerId !== playerId);
     const seat = room.seats.findIndex(s => s && !s.isAi && s.playerId === playerId);
     if (seat >= 0) {
