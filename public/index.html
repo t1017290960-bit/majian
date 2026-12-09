@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="/socket.io/socket.io.js"></script>
-<title>香港麻將 · 視訊雀館</title>
+<title>香港麻將</title>
 <style>
 :root { color-scheme: dark; }
 * {
@@ -41,14 +41,16 @@ html, body {
   border: 1px solid #dfd8c2;
   box-shadow: 0 3px 0 #8c826a, 0 5px 8px rgba(0,0,0,0.6);
   display: inline-flex; flex-shrink: 0;
-  transition: transform 0.12s ease;
+  transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.14s ease;
   cursor: pointer; touch-action: none;
 }
-.tile:hover:not(:disabled) { transform: translateY(-6px); }
+@media (hover: hover) {
+  .tile:hover:not(:disabled):not(.selected) { transform: translateY(-5px); }
+}
 .tile.selected {
-  transform: translateY(-12px) scale(1.04);
+  transform: translateY(-14px) scale(1.05);
   border-color: #fde047;
-  box-shadow: 0 12px 0 #b89128, 0 16px 18px rgba(0,0,0,0.85);
+  box-shadow: 0 14px 0 #b89128, 0 18px 20px rgba(0,0,0,0.9);
   z-index: 15;
 }
 .tile.drawn-gap { margin-left: 8px; }
@@ -153,8 +155,6 @@ html, body {
   0%, 100% { transform: translateY(0) scaleY(1); }
   50% { transform: translateY(-2.5px) scaleY(1.025); }
 }
-
-/* 虛擬人物自動眨眼與頭部微擺 SVG 動畫 */
 .char-eyes {
   transform-box: fill-box;
   transform-origin: center;
@@ -173,8 +173,6 @@ html, body {
   0%, 100% { transform: rotate(-2deg); }
   50% { transform: rotate(2.5deg); }
 }
-
-/* 輪到出牌的金色呼吸光環 */
 .seated-char-wrap.is-turn .seated-char-body {
   animation: charTurnPulse 1.1s ease-in-out infinite;
 }
@@ -182,13 +180,9 @@ html, body {
   0%, 100% { filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.85)); transform: scale(1); }
   50% { filter: drop-shadow(0 0 16px rgba(253, 224, 71, 1)); transform: scale(1.06); }
 }
-
-/* 開麥講話的綠色聲波光環 */
 .seated-char-wrap.speaking .seated-char-body {
   filter: drop-shadow(0 0 14px rgba(74, 222, 128, 1)) drop-shadow(0 0 4px #22c55e);
 }
-
-/* 出牌 / 碰 / 吃 / 槓時的歡呼彈跳特效 */
 .seated-char-wrap.char-action-pop {
   animation: charActionJump 0.5s cubic-bezier(0.18, 0.89, 0.32, 1.35);
 }
@@ -310,7 +304,7 @@ html, body {
     padding: 3.5px 1.2px 1.5px; border-radius: 4.5px;
   }
   .tile.drawn-gap { margin-left: 4px; }
-  .tile.selected { transform: translateY(-9px) scale(1.05); }
+  .tile.selected { transform: translateY(-11px) scale(1.06); }
 }
 
 @media (max-height: 520px) and (orientation: landscape) {
@@ -333,10 +327,8 @@ html, body {
 <body>
 <div class="app-shell">
 
-  <!-- 遠端音視訊元素池 -->
   <div id="rtcMediaPool" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0.01;pointer-events:none;"></div>
 
-  <!-- 獨立頂層防灰屏視訊放大視窗 -->
   <div id="videoZoomOverlay" class="hidden fixed inset-0 z-[95] bg-black/80 flex flex-col items-center justify-center p-4" onclick="if(event.target===this)closeZoomedVideo()">
     <div id="zoomedVideoTitle" class="mb-2 px-3 py-1 rounded-full bg-slate-900 border border-amber-400/60 text-amber-200 font-black text-xs"></div>
     <div id="zoomedVideoStage" class="w-[min(80vw,300px)] h-[min(80vw,300px)] rounded-3xl overflow-hidden border-4 border-amber-400 bg-slate-950 shadow-2xl"></div>
@@ -386,7 +378,6 @@ html, body {
 
   <!-- 2. 打牌主舞台 -->
   <section id="gameBox" class="hidden flex-1 flex flex-col justify-between gap-1 min-h-0">
-    <!-- 頂部狀態列 -->
     <div class="flex justify-between items-center gap-1 bg-black/50 px-2 py-1 rounded-xl border border-white/15 shrink-0">
       <div class="flex items-center gap-1.5 min-w-0">
         <button id="btnCopyRoom" type="button" class="px-2 py-0.5 bg-amber-400 text-slate-950 font-black text-xs rounded-full font-mono shrink-0">
@@ -410,13 +401,11 @@ html, body {
       </div>
     </div>
 
-    <!-- 房主即時等候入座提示列 -->
     <div id="hostWaitingBanner" class="hidden px-2.5 py-1 rounded-xl bg-amber-950/90 border border-amber-400 flex justify-between items-center gap-2 shrink-0">
       <div id="hostWaitingSummary" class="flex items-center gap-1.5 text-xs font-black text-amber-200 truncate"></div>
       <div id="hostWaitingActions" class="flex items-center gap-1 shrink-0"></div>
     </div>
 
-    <!-- 中央牌桌 -->
     <div class="table-stage">
       <div id="mahjongFelt" class="mahjong-felt">
         <div id="seatTop" class="opp-rack opp-top"></div>
@@ -447,7 +436,6 @@ html, body {
       </div>
     </div>
 
-    <!-- 單局結算視窗 -->
     <div id="resultBox" class="hidden fixed inset-0 z-40 bg-black/75 flex items-center justify-center p-3">
       <div class="bg-amber-950/95 border-2 border-amber-400 p-3.5 rounded-2xl text-center shadow-2xl max-w-md w-full max-h-[85dvh] overflow-y-auto space-y-2">
         <div id="resHeadline" class="text-base sm:text-lg font-black text-amber-300"></div>
@@ -464,7 +452,6 @@ html, body {
       </div>
     </div>
 
-    <!-- 觀戰/排隊列 -->
     <div id="spectatorBar" class="hidden bg-sky-950/90 border border-sky-400/50 p-2 rounded-xl flex gap-2 items-center shrink-0">
       <button id="btnRequestSeatWait" type="button" class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-black text-xs shrink-0">🙋 排隊入座</button>
       <input id="inputDanmaku" maxlength="20" class="flex-1 px-2.5 py-1 rounded-lg bg-black/40 border border-white/15 text-xs text-white" placeholder="發送彈幕...">
@@ -566,7 +553,6 @@ html, body {
     </div>
   </div>
 
-  <!-- 戰績彈窗 -->
   <div id="statsModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
     <div class="bg-slate-900 border-2 border-amber-400 rounded-2xl max-w-sm w-full p-4 space-y-2">
       <div class="flex justify-between items-center">
@@ -577,7 +563,6 @@ html, body {
     </div>
   </div>
 
-  <!-- 餘牌計數器彈窗 -->
   <div id="remainingModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3" onclick="if(event.target===this)this.classList.add('hidden')">
     <div class="bg-slate-900 border-2 border-emerald-400 rounded-2xl max-w-md w-full p-3.5 space-y-2 max-h-[84dvh] overflow-y-auto">
       <div class="flex justify-between items-center">
@@ -601,7 +586,6 @@ const $ = id => document.getElementById(id);
 $('inputRoom').value = String(Math.floor(100000 + Math.random() * 900000));
 $('btnGenRoom').onclick = () => { $('inputRoom').value = String(Math.floor(100000 + Math.random() * 900000)); };
 
-// ==================== 動態水彩虛擬人物圖庫（內建眨眼與微擺動畫節點） ====================
 const AVATAR_CATALOG = [
   {
     id: 'uncle_three', label: '三叔',
@@ -725,7 +709,6 @@ function renderAvatarPicker() {
 window.pickAvatar = id => { selectedAvatarId = id; localStorage.setItem('mj_avatar_id', id); renderAvatarPicker(); };
 renderAvatarPicker();
 
-// ==================== 音效與語音 ====================
 let soundOn = true, voiceOn = true, audioCtx = null;
 function speakCantonese(text) {
   if (!voiceOn || !('speechSynthesis' in window)) return;
@@ -753,7 +736,6 @@ function playClickSound() {
   } catch (e) {}
 }
 
-// ==================== 精簡清晰牌面 SVG 生成 ====================
 const SVG_CACHE = {};
 function buildTileSVG(id) {
   if (SVG_CACHE[id]) return SVG_CACHE[id];
@@ -810,7 +792,6 @@ function buildTileSVG(id) {
   return SVG_CACHE[id];
 }
 
-// ==================== 聽牌提示計算 ====================
 function getCounts(arr) { const c = Array(34).fill(0); arr.forEach(t => { if (t < 34) c[t]++; }); return c; }
 function canFormMelds(c) {
   const i = c.findIndex(x => x > 0);
@@ -849,9 +830,9 @@ function computeWaitsMap(state) {
   return map;
 }
 
-// ==================== Socket.IO、斷線自動重連與 WebRTC ====================
 const socket = io();
 let gameState = null, selectedIdx = -1, highlightTileId = -1, revealOpen = false;
+let lastSelectTime = 0; // 防手機連點誤觸時間戳
 let prevRiverLens = [0, 0, 0, 0], prevMeldLens = [0, 0, 0, 0], seenBubbleIds = [0, 0, 0, 0];
 let activeBubbles = [null, null, null, null], activeBubbleTimers = [null, null, null, null];
 
@@ -869,7 +850,6 @@ function clearActiveSession() {
   localStorage.removeItem('mj_active_session');
 }
 
-// 頁面重載或連線建立時，若先前未按「離開牌桌」，自動秒速恢復原房間與座位
 socket.on('connect', () => {
   try {
     const savedRaw = localStorage.getItem('mj_active_session');
@@ -1090,7 +1070,6 @@ $('btnToggleCam').onclick = async () => {
   if (gameState) renderState(gameState);
 };
 
-// ==================== 互動按鈕事件 ====================
 window.kickAiSeat = (e, seatIdx) => { e.stopPropagation(); socket.emit('kick_ai', { targetSeat: seatIdx }); };
 $('btnKickAllAi').onclick = () => { $('menuModal').classList.add('hidden'); socket.emit('kick_ai', {}); };
 window.approveWaiter = targetPlayerId => socket.emit('approve_waiting_player', { targetPlayerId });
@@ -1203,7 +1182,6 @@ function submitJoin(asSpectator = false, requestWait = false) {
 $('btnJoin').onclick = () => submitJoin(false, false);
 $('btnSpectateJoin').onclick = () => submitJoin(true, false);
 
-// 主動點擊離開牌桌：清除 session 並通知伺服器退房
 $('btnLeave').onclick = () => {
   $('menuModal').classList.add('hidden');
   clearActiveSession();
@@ -1217,6 +1195,7 @@ $('btnLeave').onclick = () => {
 
 const emitStart = () => {
   revealOpen = false;
+  selectedIdx = -1;
   socket.emit('fill_ai_and_start', {
     minFan: Number($('selectMinFan').value), maxFan: Number($('selectMaxFan').value), scoringMode: $('selectScoringMode').value
   });
@@ -1264,7 +1243,6 @@ socket.on('spectator_danmaku', ({ name, text }) => {
 });
 socket.on('state_update', state => renderState(state));
 
-// ==================== 畫面渲染與虛擬人物動作觸發 ====================
 function triggerCharActionBounce(seatIdx) {
   const el = document.getElementById(`charWrap_${seatIdx}`);
   if (!el) return;
@@ -1312,7 +1290,6 @@ function attachVideoPipIfActive(slotEl, seatInfo) {
 function renderState(state) {
   const me = state.mySeat, rightSeat = (me + 1) % 4, topSeat = (me + 2) % 4, leftSeat = (me + 3) % 4;
 
-  // 若已從排隊轉為正式入座，同步更新 localStorage 狀態
   try {
     const savedRaw = localStorage.getItem('mj_active_session');
     if (savedRaw && !state.isSpectator) {
@@ -1455,9 +1432,7 @@ function renderState(state) {
     myBubble ? `<div id="bubble_${me}" class="speech-bubble" style="bottom:56px;left:0;">${myBubble.text}</div>` : ''
   );
 
-  // 觸發剛出牌或鳴牌角色的彈跳動畫
   actionSeats.forEach(s => triggerCharActionBounce(s));
-
   [me, rightSeat, topSeat, leftSeat].forEach(s => attachVideoPipIfActive($(`charVideoSlot_${s}`), state.seats[s]));
 
   $('myFlowersBadge').innerHTML = (state.flowers?.[me] || []).map(f => `<span class="opp-meld-tile">${buildTileSVG(f)}</span>`).join('');
@@ -1475,8 +1450,9 @@ function renderState(state) {
   };
   renderRiver('riverBottom', me); renderRiver('riverRight', rightSeat); renderRiver('riverTop', topSeat); renderRiver('riverLeft', leftSeat);
 
+  // ==================== 防誤觸手牌互動（不預設自動選中最後一張） ====================
   const isMyDiscard = !state.isSpectator && state.phase === 'discard' && state.turn === me && !state.myIsAuto;
-  if (isMyDiscard && selectedIdx < 0) selectedIdx = state.myHand.length - 1;
+  if (!isMyDiscard || selectedIdx >= state.myHand.length) selectedIdx = -1;
   highlightTileId = (selectedIdx >= 0 && selectedIdx < state.myHand.length) ? state.myHand[selectedIdx] : -1;
   const waitsMap = computeWaitsMap(state);
 
@@ -1485,7 +1461,7 @@ function renderState(state) {
 
   $('myHandArea').innerHTML = state.myHand.map((t, idx) => {
     const isDrawn = state.phase === 'discard' && state.turn === me && idx === state.myHand.length - 1 && state.myHand.length % 3 === 2;
-    return `<button class="tile ${isMyDiscard && selectedIdx === idx ? 'selected' : ''} ${isDrawn ? 'drawn-gap' : ''} ${isMyDiscard && waitsMap.has(t) ? 'tenpai-hint' : ''}" data-idx="${idx}" ${isMyDiscard ? '' : 'disabled'}>${buildTileSVG(t)}</button>`;
+    return `<button type="button" class="tile ${isMyDiscard && selectedIdx === idx ? 'selected' : ''} ${isDrawn ? 'drawn-gap' : ''} ${isMyDiscard && waitsMap.has(t) ? 'tenpai-hint' : ''}" data-idx="${idx}" ${isMyDiscard ? '' : 'disabled'}>${buildTileSVG(t)}</button>`;
   }).join('');
 
   const updateWaitBar = () => {
@@ -1497,18 +1473,50 @@ function renderState(state) {
   };
   updateWaitBar();
 
+  const selectTileOnly = (idx) => {
+    selectedIdx = idx;
+    lastSelectTime = Date.now();
+    highlightTileId = state.myHand[idx];
+    document.querySelectorAll('#myHandArea .tile').forEach((b, i) => b.classList.toggle('selected', i === idx));
+    renderRiver('riverBottom', me); renderRiver('riverRight', rightSeat); renderRiver('riverTop', topSeat); renderRiver('riverLeft', leftSeat);
+    updateWaitBar();
+    $('btnDiscard').disabled = false;
+  };
+
+  const confirmDiscardIdx = (idx) => {
+    socket.emit('discard_tile', { index: idx });
+    selectedIdx = -1;
+    highlightTileId = -1;
+    $('btnDiscard').disabled = true;
+  };
+
   document.querySelectorAll('#myHandArea .tile').forEach(btn => {
     const idx = Number(btn.dataset.idx);
+    let touchStartY = 0;
+
+    // 支援手機上滑直接出牌（向上滑動超過 32px）
+    btn.addEventListener('pointerdown', (e) => {
+      if (!isMyDiscard) return;
+      touchStartY = e.clientY;
+    });
+
+    btn.addEventListener('pointerup', (e) => {
+      if (!isMyDiscard) return;
+      const dy = touchStartY - e.clientY;
+      if (dy > 32) {
+        e.preventDefault();
+        confirmDiscardIdx(idx);
+      }
+    });
+
+    // 點擊邏輯：第一次點擊永遠只彈起選取；已彈起且間隔 >220ms 再點一次才出牌
     btn.onclick = () => {
       if (!isMyDiscard) return;
-      if (selectedIdx === idx) {
-        socket.emit('discard_tile', { index: idx });
-        selectedIdx = -1; highlightTileId = -1;
+      const now = Date.now();
+      if (selectedIdx === idx && (now - lastSelectTime) > 220) {
+        confirmDiscardIdx(idx);
       } else {
-        selectedIdx = idx; highlightTileId = state.myHand[idx];
-        document.querySelectorAll('#myHandArea .tile').forEach((b, i) => b.classList.toggle('selected', i === idx));
-        renderRiver('riverBottom', me); renderRiver('riverRight', rightSeat); renderRiver('riverTop', topSeat); renderRiver('riverLeft', leftSeat);
-        updateWaitBar();
+        selectTileOnly(idx);
       }
     };
   });
