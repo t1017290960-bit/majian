@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="/socket.io/socket.io.js"></script>
-<title>香港麻將</title>
+<title>香港麻將 · 視訊雀館</title>
 <style>
 :root { color-scheme: dark; }
 * {
@@ -61,7 +61,8 @@ html, body {
 }
 .tile .face, .river-tile .face, .opp-meld-tile .face, .side-meld-tile .face, .win-showcase-tile .face {
   width: 100%; height: 100%; border-radius: 4px;
-  background: #fffef9;
+  background: radial-gradient(circle at 50% 35%, #ffffff 0%, #fbf8ee 72%, #efe9d6 100%);
+  box-shadow: inset 0 0 0 0.6px rgba(160, 145, 115, 0.45);
   display: flex; align-items: center; justify-content: center; overflow: hidden;
 }
 .tile svg, .river-tile svg, .opp-meld-tile svg, .win-showcase-tile svg { width: 100%; height: 100%; display: block; pointer-events: none; }
@@ -736,57 +737,159 @@ function playClickSound() {
   } catch (e) {}
 }
 
+/* ==================== 擬真傳統雕刻麻將牌 SVG 繪製器 ==================== */
 const SVG_CACHE = {};
+const SERIF_FONT = `'BiauKai', 'DFKai-SB', 'KaiTi', 'Noto Serif TC', 'Songti TC', serif`;
+
+function drawCoinPin(cx, cy, r, theme) {
+  const palette = {
+    blue:  { rim: '#172554', outer: '#1d4ed8', mid: '#93c5fd', inner: '#1e3a8a' },
+    green: { rim: '#052e16', outer: '#15803d', mid: '#86efac', inner: '#14532d' },
+    red:   { rim: '#450a0a', outer: '#b91c1c', mid: '#fca5a5', inner: '#7f1d1d' }
+  }[theme];
+
+  let petals = '';
+  const count = r >= 22 ? 12 : 8;
+  for (let i = 0; i < count; i++) {
+    const rad = (i * 360 / count) * Math.PI / 180;
+    const px = cx + Math.cos(rad) * (r * 0.56);
+    const py = cy + Math.sin(rad) * (r * 0.56);
+    petals += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${(r * 0.13).toFixed(1)}" fill="${palette.mid}"/>`;
+  }
+
+  return `
+    <circle cx="${cx}" cy="${cy + 0.8}" r="${r}" fill="rgba(0,0,0,0.16)"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="${palette.outer}" stroke="${palette.rim}" stroke-width="${Math.max(1.2, r * 0.11)}"/>
+    <circle cx="${cx}" cy="${cy}" r="${r * 0.78}" fill="none" stroke="#fffef9" stroke-width="${Math.max(1, r * 0.08)}" stroke-dasharray="${(r * 0.24).toFixed(1)} ${(r * 0.16).toFixed(1)}"/>
+    ${petals}
+    <circle cx="${cx}" cy="${cy}" r="${r * 0.34}" fill="#fffef9" stroke="${palette.inner}" stroke-width="${Math.max(1, r * 0.09)}"/>
+    <circle cx="${cx}" cy="${cy}" r="${r * 0.14}" fill="${palette.outer}"/>
+  `;
+}
+
+function drawBambooStick(x, y, w, h, theme) {
+  const palette = {
+    green: { dark: '#064e3b', main: '#15803d', light: '#4ade80' },
+    red:   { dark: '#7f1d1d', main: '#b91c1c', light: '#f87171' },
+    blue:  { dark: '#1e3a8a', main: '#1d4ed8', light: '#60a5fa' }
+  }[theme];
+  const cx = x + w / 2;
+  const midY = y + h / 2;
+  const rx = w * 0.44;
+  return `
+    <rect x="${x}" y="${y + 0.8}" width="${w}" height="${h}" rx="${rx}" fill="rgba(0,0,0,0.15)"/>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${palette.main}" stroke="${palette.dark}" stroke-width="1.3"/>
+    <line x1="${cx - w * 0.15}" y1="${y + h * 0.14}" x2="${cx - w * 0.15}" y2="${y + h * 0.86}" stroke="${palette.light}" stroke-width="${Math.max(1.1, w * 0.13)}" stroke-linecap="round" opacity="0.75"/>
+    <path d="M${x + 0.8} ${midY - 1.5} Q${cx} ${midY + 1.2} ${x + w - 0.8} ${midY - 1.5}" fill="none" stroke="#fffef9" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M${x + 0.8} ${midY + 1.5} Q${cx} ${midY - 1.2} ${x + w - 0.8} ${midY + 1.5}" fill="none" stroke="${palette.dark}" stroke-width="1.1" stroke-linecap="round"/>
+    <ellipse cx="${cx}" cy="${y + h * 0.12}" rx="${w * 0.24}" ry="1.4" fill="#fffef9" opacity="0.85"/>
+    <ellipse cx="${cx}" cy="${y + h * 0.88}" rx="${w * 0.24}" ry="1.4" fill="#fffef9" opacity="0.85"/>
+  `;
+}
+
+function drawPeacockOneSou() {
+  return `
+    <!-- 尾羽扇屏 -->
+    <path d="M22 92 Q50 56 78 92 L66 118 Q50 108 34 118 Z" fill="#15803d" stroke="#064e3b" stroke-width="1.8"/>
+    <circle cx="34" cy="86" r="4.5" fill="#fde047" stroke="#064e3b" stroke-width="1.2"/>
+    <circle cx="34" cy="86" r="2" fill="#1d4ed8"/>
+    <circle cx="50" cy="80" r="5" fill="#fde047" stroke="#064e3b" stroke-width="1.2"/>
+    <circle cx="50" cy="80" r="2.2" fill="#b91c1c"/>
+    <circle cx="66" cy="86" r="4.5" fill="#fde047" stroke="#064e3b" stroke-width="1.2"/>
+    <circle cx="66" cy="86" r="2" fill="#1d4ed8"/>
+    <!-- 身體與雙翼 -->
+    <ellipse cx="50" cy="74" rx="16" ry="22" fill="#16a34a" stroke="#064e3b" stroke-width="1.8"/>
+    <path d="M35 66 Q50 82 65 66 Q61 90 50 94 Q39 90 35 66 Z" fill="#b91c1c" opacity="0.9"/>
+    <path d="M39 71 Q50 81 61 71" fill="none" stroke="#fde047" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M41 78 Q50 87 59 78" fill="none" stroke="#fde047" stroke-width="1.6" stroke-linecap="round"/>
+    <!-- 頭部、紅冠與金喙 -->
+    <circle cx="50" cy="43" r="12" fill="#15803d" stroke="#064e3b" stroke-width="1.8"/>
+    <path d="M44 32 L46 21 L50 30 L54 20 L56 32 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.2"/>
+    <polygon points="39,42 25,46 39,49" fill="#f59e0b" stroke="#92400e" stroke-width="1.2"/>
+    <circle cx="47" cy="41" r="3.4" fill="#fffef9"/>
+    <circle cx="46.5" cy="41" r="1.8" fill="#111827"/>
+    <!-- 尾翎 -->
+    <path d="M42 96 L37 125 L47 115 L50 128 L53 115 L63 125 L58 96 Z" fill="#047857" stroke="#064e3b" stroke-width="1.5"/>
+  `;
+}
+
 function buildTileSVG(id) {
   if (SVG_CACHE[id]) return SVG_CACHE[id];
   let svg = '';
   if (id < 9) {
+    // 萬子：傳統書法筆鋒
     const nums = ['一','二','三','四','五','六','七','八','九'];
-    svg = `<svg viewBox="0 0 100 140"><text x="50" y="56" text-anchor="middle" font-size="48" font-weight="900" fill="#1e3a8a">${nums[id]}</text><text x="50" y="116" text-anchor="middle" font-size="50" font-weight="900" fill="#b91c1c">萬</text></svg>`;
+    const numY = id === 0 ? 54 : 58;
+    const numSize = id === 0 ? 52 : 50;
+    svg = `<svg viewBox="0 0 100 140">
+      <text x="50" y="${numY + 1.5}" text-anchor="middle" font-family="${SERIF_FONT}" font-size="${numSize}" font-weight="900" fill="rgba(0,0,0,0.14)">${nums[id]}</text>
+      <text x="50" y="${numY}" text-anchor="middle" font-family="${SERIF_FONT}" font-size="${numSize}" font-weight="900" fill="#1e3a8a">${nums[id]}</text>
+      <text x="50" y="119.5" text-anchor="middle" font-family="${SERIF_FONT}" font-size="54" font-weight="900" fill="rgba(0,0,0,0.15)">萬</text>
+      <text x="50" y="118" text-anchor="middle" font-family="${SERIF_FONT}" font-size="54" font-weight="900" fill="#b91c1c">萬</text>
+    </svg>`;
   } else if (id < 18) {
+    // 筒子：傳統古錢花餅紋
     const rank = id - 9;
     const layouts = [
-      [[50,70,30,'#1e3a8a']],
-      [[50,40,18,'#15803d'],[50,100,18,'#1e3a8a']],
-      [[28,32,14,'#1e3a8a'],[50,70,14,'#b91c1c'],[72,108,14,'#15803d']],
-      [[30,40,15,'#1e3a8a'],[70,40,15,'#15803d'],[30,100,15,'#15803d'],[70,100,15,'#1e3a8a']],
-      [[28,34,13,'#1e3a8a'],[72,34,13,'#15803d'],[50,70,13,'#b91c1c'],[28,106,13,'#15803d'],[72,106,13,'#1e3a8a']],
-      [[30,28,12,'#15803d'],[70,28,12,'#15803d'],[30,70,12,'#b91c1c'],[70,70,12,'#b91c1c'],[30,112,12,'#b91c1c'],[70,112,12,'#b91c1c']],
-      [[26,26,11,'#15803d'],[50,32,11,'#15803d'],[74,38,11,'#15803d'],[32,74,12,'#b91c1c'],[68,74,12,'#b91c1c'],[32,110,12,'#b91c1c'],[68,110,12,'#b91c1c']],
-      [[30,24,11,'#1e3a8a'],[70,24,11,'#1e3a8a'],[30,54,11,'#1e3a8a'],[70,54,11,'#1e3a8a'],[30,84,11,'#1e3a8a'],[70,84,11,'#1e3a8a'],[30,114,11,'#1e3a8a'],[70,114,11,'#1e3a8a']],
-      [[24,26,10,'#1e3a8a'],[50,26,10,'#1e3a8a'],[76,26,10,'#1e3a8a'],[24,70,10,'#b91c1c'],[50,70,10,'#b91c1c'],[76,70,10,'#b91c1c'],[24,114,10,'#15803d'],[50,114,10,'#15803d'],[76,114,10,'#15803d']]
+      [[50,70,31,'red']],
+      [[50,39,20,'green'],[50,101,20,'blue']],
+      [[27,31,15,'blue'],[50,70,15,'red'],[73,109,15,'green']],
+      [[30,40,17,'blue'],[70,40,17,'green'],[30,100,17,'green'],[70,100,17,'blue']],
+      [[27,33,14.5,'blue'],[73,33,14.5,'green'],[50,70,14.5,'red'],[27,107,14.5,'green'],[73,107,14.5,'blue']],
+      [[30,28,13.5,'green'],[70,28,13.5,'green'],[30,70,13.5,'red'],[70,70,13.5,'red'],[30,112,13.5,'red'],[70,112,13.5,'red']],
+      [[24,25,11.5,'green'],[50,31,11.5,'green'],[76,37,11.5,'green'],[31,74,13,'red'],[69,74,13,'red'],[31,111,13,'red'],[69,111,13,'red']],
+      [[30,23,12,'blue'],[70,23,12,'blue'],[30,54,12,'blue'],[70,54,12,'blue'],[30,86,12,'blue'],[70,86,12,'blue'],[30,117,12,'blue'],[70,117,12,'blue']],
+      [[23,25,11.2,'blue'],[50,25,11.2,'blue'],[77,25,11.2,'blue'],[23,70,11.2,'red'],[50,70,11.2,'red'],[77,70,11.2,'red'],[23,115,11.2,'green'],[50,115,11.2,'green'],[77,115,11.2,'green']]
     ][rank];
-    svg = `<svg viewBox="0 0 100 140">${layouts.map(([cx,cy,r,col]) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}"/><circle cx="${cx}" cy="${cy}" r="${r*0.42}" fill="#fffef9"/>`).join('')}</svg>`;
+    svg = `<svg viewBox="0 0 100 140">${layouts.map(([cx,cy,r,theme]) => drawCoinPin(cx,cy,r,theme)).join('')}</svg>`;
   } else if (id < 27) {
+    // 索子：一索孔雀 + 二至九索竹節
     const rank = id - 18;
     if (rank === 0) {
-      svg = `<svg viewBox="0 0 100 140"><circle cx="50" cy="68" r="24" fill="#15803d"/><circle cx="50" cy="40" r="11" fill="#dc2626"/><polygon points="39,40 28,44 39,47" fill="#f59e0b"/><path d="M36 92 L50 124 L64 92 Z" fill="#166534"/></svg>`;
+      svg = `<svg viewBox="0 0 100 140">${drawPeacockOneSou()}</svg>`;
     } else {
       const layouts = [
         [],
-        [[44,18,12,46,'#15803d'],[44,76,12,46,'#15803d']],
-        [[44,18,12,46,'#15803d'],[24,76,12,46,'#15803d'],[64,76,12,46,'#15803d']],
-        [[24,18,12,46,'#15803d'],[64,18,12,46,'#15803d'],[24,76,12,46,'#15803d'],[64,76,12,46,'#15803d']],
-        [[22,18,11,46,'#15803d'],[67,18,11,46,'#15803d'],[44.5,47,11,46,'#b91c1c'],[22,76,11,46,'#15803d'],[67,76,11,46,'#15803d']],
-        [[22,18,11,46,'#15803d'],[44.5,18,11,46,'#15803d'],[67,18,11,46,'#15803d'],[22,76,11,46,'#15803d'],[44.5,76,11,46,'#15803d'],[67,76,11,46,'#15803d']],
-        [[44.5,12,11,34,'#b91c1c'],[22,52,11,36,'#15803d'],[44.5,52,11,36,'#15803d'],[67,52,11,36,'#15803d'],[22,93,11,36,'#15803d'],[44.5,93,11,36,'#15803d'],[67,93,11,36,'#15803d']],
-        [[22,18,11,44,'#15803d'],[44.5,18,11,44,'#15803d'],[67,18,11,44,'#15803d'],[33,50,11,40,'#b91c1c'],[56,50,11,40,'#b91c1c'],[22,78,11,44,'#15803d'],[44.5,78,11,44,'#15803d'],[67,78,11,44,'#15803d']],
-        [[21,13,10,35,'#15803d'],[45,13,10,35,'#b91c1c'],[69,13,10,35,'#15803d'],[21,52,10,35,'#15803d'],[45,52,10,35,'#b91c1c'],[69,52,10,35,'#15803d'],[21,92,10,35,'#15803d'],[45,92,10,35,'#b91c1c'],[69,92,10,35,'#15803d']]
+        [[43,16,14,48,'green'],[43,76,14,48,'green']],
+        [[43,16,14,48,'green'],[22,76,14,48,'green'],[64,76,14,48,'green']],
+        [[23,16,14,48,'blue'],[63,16,14,48,'green'],[23,76,14,48,'green'],[63,76,14,48,'blue']],
+        [[20,16,12.5,48,'blue'],[67.5,16,12.5,48,'green'],[43.7,46,12.5,48,'red'],[20,76,12.5,48,'green'],[67.5,76,12.5,48,'blue']],
+        [[20,16,12.5,48,'green'],[43.7,16,12.5,48,'green'],[67.5,16,12.5,48,'green'],[20,76,12.5,48,'blue'],[43.7,76,12.5,48,'blue'],[67.5,76,12.5,48,'blue']],
+        [[43.7,11,12,35,'red'],[20,52,12,36,'green'],[43.7,52,12,36,'green'],[67.5,52,12,36,'green'],[20,93,12,36,'blue'],[43.7,93,12,36,'blue'],[67.5,93,12,36,'blue']],
+        [[20,15,12,45,'green'],[43.7,15,12,45,'green'],[67.5,15,12,45,'green'],[31,49,12,42,'red'],[57,49,12,42,'red'],[20,80,12,45,'blue'],[43.7,80,12,45,'blue'],[67.5,80,12,45,'blue']],
+        [[19,12,11.5,35,'blue'],[44.2,12,11.5,35,'red'],[69.5,12,11.5,35,'green'],[19,52,11.5,35,'blue'],[44.2,52,11.5,35,'red'],[69.5,52,11.5,35,'green'],[19,92,11.5,35,'blue'],[44.2,92,11.5,35,'red'],[69.5,92,11.5,35,'green']]
       ][rank];
-      svg = `<svg viewBox="0 0 100 140">${layouts.map(([x,y,w,h,col]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${w/2}" fill="${col}"/>`).join('')}</svg>`;
+      svg = `<svg viewBox="0 0 100 140">${layouts.map(([x,y,w,h,theme]) => drawBambooStick(x,y,w,h,theme)).join('')}</svg>`;
     }
   } else if (id < 34) {
+    // 字牌：東南西北中發白
     if (id === 33) {
-      svg = `<svg viewBox="0 0 100 140"><rect x="18" y="18" width="64" height="104" rx="8" fill="none" stroke="#1e3a8a" stroke-width="6"/></svg>`;
+      svg = `<svg viewBox="0 0 100 140">
+        <rect x="17" y="17" width="66" height="106" rx="9" fill="none" stroke="#1e3a8a" stroke-width="5.5"/>
+        <rect x="25" y="25" width="50" height="90" rx="5" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-dasharray="8 3"/>
+        <path d="M17 31 H31 V17 M83 31 H69 V17 M17 109 H31 V123 M83 109 H69 V123" fill="none" stroke="#1e3a8a" stroke-width="3"/>
+      </svg>`;
     } else {
       const chars = ['東','南','西','北','中','發'];
       const col = id === 31 ? '#b91c1c' : id === 32 ? '#15803d' : '#111827';
-      svg = `<svg viewBox="0 0 100 140"><text x="50" y="92" text-anchor="middle" font-size="68" font-weight="900" fill="${col}">${chars[id - 27]}</text></svg>`;
+      svg = `<svg viewBox="0 0 100 140">
+        <text x="50" y="96.5" text-anchor="middle" font-family="${SERIF_FONT}" font-size="74" font-weight="900" fill="rgba(0,0,0,0.16)">${chars[id - 27]}</text>
+        <text x="50" y="95" text-anchor="middle" font-family="${SERIF_FONT}" font-size="74" font-weight="900" fill="${col}">${chars[id - 27]}</text>
+      </svg>`;
     }
   } else {
+    // 花牌：春夏秋冬、梅蘭菊竹（左上角標號 + 書法主字）
     const chars = ['春','夏','秋','冬','梅','蘭','菊','竹'];
-    const col = id <= 37 ? '#b91c1c' : '#15803d';
-    svg = `<svg viewBox="0 0 100 140"><text x="50" y="90" text-anchor="middle" font-size="64" font-weight="900" fill="${col}">${chars[id - 34]}</text></svg>`;
+    const numCorner = ((id - 34) % 4) + 1;
+    const isSeason = id <= 37;
+    const col = isSeason ? '#b91c1c' : '#15803d';
+    svg = `<svg viewBox="0 0 100 140">
+      <text x="20" y="34" text-anchor="middle" font-family="${SERIF_FONT}" font-size="25" font-weight="900" fill="${col}">${numCorner}</text>
+      <circle cx="78" cy="27" r="9" fill="none" stroke="${col}" stroke-width="1.6" opacity="0.75"/>
+      <text x="78" y="31.5" text-anchor="middle" font-family="${SERIF_FONT}" font-size="13" font-weight="900" fill="${col}">${isSeason ? '季' : '花'}</text>
+      <text x="50" y="102.5" text-anchor="middle" font-family="${SERIF_FONT}" font-size="68" font-weight="900" fill="rgba(0,0,0,0.15)">${chars[id - 34]}</text>
+      <text x="50" y="101" text-anchor="middle" font-family="${SERIF_FONT}" font-size="68" font-weight="900" fill="${col}">${chars[id - 34]}</text>
+    </svg>`;
   }
   SVG_CACHE[id] = `<div class="face">${svg}</div>`;
   return SVG_CACHE[id];
@@ -832,7 +935,7 @@ function computeWaitsMap(state) {
 
 const socket = io();
 let gameState = null, selectedIdx = -1, highlightTileId = -1, revealOpen = false;
-let lastSelectTime = 0; // 防手機連點誤觸時間戳
+let lastSelectTime = 0;
 let prevRiverLens = [0, 0, 0, 0], prevMeldLens = [0, 0, 0, 0], seenBubbleIds = [0, 0, 0, 0];
 let activeBubbles = [null, null, null, null], activeBubbleTimers = [null, null, null, null];
 
@@ -1450,7 +1553,7 @@ function renderState(state) {
   };
   renderRiver('riverBottom', me); renderRiver('riverRight', rightSeat); renderRiver('riverTop', topSeat); renderRiver('riverLeft', leftSeat);
 
-  // ==================== 防誤觸手牌互動（不預設自動選中最後一張） ====================
+  // ==================== 防誤觸手牌互動 ====================
   const isMyDiscard = !state.isSpectator && state.phase === 'discard' && state.turn === me && !state.myIsAuto;
   if (!isMyDiscard || selectedIdx >= state.myHand.length) selectedIdx = -1;
   highlightTileId = (selectedIdx >= 0 && selectedIdx < state.myHand.length) ? state.myHand[selectedIdx] : -1;
@@ -1494,7 +1597,6 @@ function renderState(state) {
     const idx = Number(btn.dataset.idx);
     let touchStartY = 0;
 
-    // 支援手機上滑直接出牌（向上滑動超過 32px）
     btn.addEventListener('pointerdown', (e) => {
       if (!isMyDiscard) return;
       touchStartY = e.clientY;
@@ -1509,7 +1611,6 @@ function renderState(state) {
       }
     });
 
-    // 點擊邏輯：第一次點擊永遠只彈起選取；已彈起且間隔 >220ms 再點一次才出牌
     btn.onclick = () => {
       if (!isMyDiscard) return;
       const now = Date.now();
