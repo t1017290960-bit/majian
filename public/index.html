@@ -31,7 +31,7 @@ html, body {
   display: flex; flex-direction: column;
 }
 
-/* ==================== 1. 立體麻將牌 ==================== */
+/* ==================== 1. 立體麻將牌與摸牌/出牌動畫 ==================== */
 .tile {
   position: relative;
   width: 48px; height: 66px;
@@ -48,26 +48,55 @@ html, body {
   .tile:hover:not(:disabled):not(.selected) { transform: translateY(-5px); }
 }
 .tile.selected {
-  transform: translateY(-14px) scale(1.05);
+  transform: translateY(-15px) scale(1.06);
   border-color: #fde047;
-  box-shadow: 0 14px 0 #b89128, 0 18px 20px rgba(0,0,0,0.9);
+  box-shadow: 0 15px 0 #b89128, 0 18px 22px rgba(251, 191, 36, 0.45), 0 20px 24px rgba(0,0,0,0.9);
   z-index: 15;
 }
 .tile.drawn-gap { margin-left: 8px; }
-.tile.tenpai-hint::after {
-  content: '聽'; position: absolute; top: -6px; right: -2px;
-  background: #f59e0b; color: #0f172a; font-size: 9px; font-weight: 900;
-  padding: 0 3.5px; border-radius: 99px; border: 1px solid #fef08a; z-index: 5;
+.tile.drawn-enter {
+  animation: tileDrawDrop 0.34s cubic-bezier(0.22, 1.28, 0.36, 1) both;
 }
-.tile .face, .river-tile .face, .opp-meld-tile .face, .side-meld-tile .face, .win-showcase-tile .face {
+@keyframes tileDrawDrop {
+  0% { opacity: 0; transform: translateY(-28px) scale(1.14) rotate(4deg); }
+  70% { opacity: 1; transform: translateY(3px) scale(0.98) rotate(-1deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+}
+
+.tile.tenpai-hint::after {
+  content: '聽'; position: absolute; top: -7px; right: -2px;
+  background: linear-gradient(135deg, #fbbf24, #f97316);
+  color: #0f172a; font-size: 9px; font-weight: 900;
+  padding: 0 4px; border-radius: 99px; border: 1px solid #fef08a; z-index: 5;
+  box-shadow: 0 2px 6px rgba(249, 115, 22, 0.7);
+  animation: tenpaiBadgeBounce 1.2s ease-in-out infinite;
+}
+@keyframes tenpaiBadgeBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2.5px) scale(1.08); }
+}
+
+.tile .face, .river-tile .face, .opp-meld-tile .face, .side-meld-tile .face, .win-showcase-tile .face, .flower-tile .face {
   width: 100%; height: 100%; border-radius: 4px;
   background: radial-gradient(circle at 50% 35%, #ffffff 0%, #fbf8ee 72%, #efe9d6 100%);
   box-shadow: inset 0 0 0 0.6px rgba(160, 145, 115, 0.45);
   display: flex; align-items: center; justify-content: center; overflow: hidden;
 }
-.tile svg, .river-tile svg, .opp-meld-tile svg, .win-showcase-tile svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+.tile svg, .river-tile svg, .opp-meld-tile svg, .win-showcase-tile svg, .flower-tile svg { width: 100%; height: 100%; display: block; pointer-events: none; }
 
-/* ==================== 2. 牌桌與防重疊 6 列網格牌河 ==================== */
+/* 花牌專用樣式與正花高亮 */
+.flower-tile {
+  display: inline-flex; width: 22px; height: 30px; padding: 2px 1px 1px;
+  background: linear-gradient(180deg, #7c2d12 0%, #fcfaf0 20%, #efe9d5 100%);
+  border: 1px solid #f59e0b; border-radius: 3.5px;
+  box-shadow: 0 1.5px 0 #78350f;
+}
+.flower-tile.seat-flower {
+  border: 1.5px solid #fde047;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.85);
+}
+
+/* ==================== 2. 牌桌、震動特效與牌河落牌衝擊波 ==================== */
 .table-stage { flex: 1; min-height: 0; display: flex; align-items: stretch; }
 .mahjong-felt {
   position: relative; width: 100%; height: 100%;
@@ -75,9 +104,21 @@ html, body {
   background: radial-gradient(ellipse at 50% 50%, #1c7c5a 0%, #0b4734 82%);
   box-shadow: inset 0 0 0 2px #c58c53, inset 0 0 40px #031f17cc;
   display: grid;
-  grid-template-columns: 112px 1fr 112px;
-  grid-template-rows: 84px 1fr 48px;
+  grid-template-columns: 118px 1fr 118px;
+  grid-template-rows: 86px 1fr 52px;
   padding: 4px; gap: 2px; overflow: hidden;
+}
+
+.mahjong-felt.table-shake {
+  animation: tableImpactShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+@keyframes tableImpactShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  15% { transform: translate3d(-4px, 3px, 0); }
+  30% { transform: translate3d(4px, -3px, 0); }
+  45% { transform: translate3d(-3px, -2px, 0); }
+  60% { transform: translate3d(3px, 2px, 0); }
+  75% { transform: translate3d(-2px, 1px, 0); }
 }
 
 .opp-rack { display: flex; align-items: center; justify-content: center; position: relative; min-width: 0; }
@@ -101,9 +142,10 @@ html, body {
   background: #071e18; border: 2px solid #c58c53; border-radius: 12px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   position: relative; z-index: 5; flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.55);
 }
-.wind-indicator { position: absolute; font-size: 10px; font-weight: 900; padding: 0 5px; border-radius: 4px; color: #94a3b8; }
-.wind-indicator.active { background: #f59e0b; color: #0f172a; box-shadow: 0 0 8px #fbbf24; }
+.wind-indicator { position: absolute; font-size: 10px; font-weight: 900; padding: 0 5px; border-radius: 4px; color: #94a3b8; transition: all 0.2s ease; }
+.wind-indicator.active { background: #f59e0b; color: #0f172a; box-shadow: 0 0 10px #fbbf24; transform: scale(1.08); }
 .wind-top { top: 2px; } .wind-bottom { bottom: 2px; } .wind-left { left: 3px; } .wind-right { right: 3px; }
 
 .river-zone {
@@ -134,13 +176,115 @@ html, body {
   box-shadow: 0 1.5px 0 #7b7562;
   position: relative;
 }
-.river-tile.same-highlight { outline: 2px solid #38bdf8; z-index: 4; }
-.river-tile.latest-pulse { outline: 2px solid #fbbf24; box-shadow: 0 0 8px #fbbf24; z-index: 3; }
+.river-tile.same-highlight { outline: 2px solid #38bdf8; z-index: 4; box-shadow: 0 0 8px #38bdf8; }
+.river-tile.latest-pulse {
+  outline: 2px solid #fbbf24;
+  box-shadow: 0 0 10px #fbbf24;
+  z-index: 3;
+  animation: riverTileSlam 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+@keyframes riverTileSlam {
+  0% { transform: scale(1.65) translateY(-10px); opacity: 0.4; }
+  70% { transform: scale(0.92) translateY(1px); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
 .river-tile.ankan-back, .opp-meld-tile.ankan-back, .side-meld-tile.ankan-back {
   background: linear-gradient(180deg, #f3efe0 0%, #2d7a58 18%, #16422f 100%);
 }
 
-/* ==================== 3. 虛擬人物動畫特效與視訊小框 ==================== */
+/* ==================== 3. 玩家視角動態光效與飛牌特效 ==================== */
+.sticky-hand-dock {
+  position: relative;
+  background: rgba(5, 32, 26, 0.96);
+  border: 1.5px solid rgba(245, 158, 11, 0.45);
+  border-radius: 12px; padding: 5px 6px; flex-shrink: 0;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.sticky-hand-dock.my-turn-glow {
+  border-color: #fde047;
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.48), inset 0 0 14px rgba(251, 191, 36, 0.14);
+  animation: dockTurnBreathe 1.6s ease-in-out infinite;
+}
+@keyframes dockTurnBreathe {
+  0%, 100% { box-shadow: 0 0 12px rgba(251, 191, 36, 0.35), inset 0 0 8px rgba(251, 191, 36, 0.1); }
+  50% { box-shadow: 0 0 24px rgba(253, 224, 71, 0.72), inset 0 0 18px rgba(251, 191, 36, 0.22); }
+}
+
+.sticky-hand-dock.tenpai-aura {
+  border-color: #fb923c;
+  box-shadow: 0 0 20px rgba(249, 115, 22, 0.55), inset 0 0 16px rgba(234, 88, 12, 0.2);
+}
+
+.flying-discard-tile {
+  position: fixed;
+  width: 44px; height: 60px;
+  padding: 5px 2px 2px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #145338 0%, #fcfaf0 20%, #efe9d5 100%);
+  border: 1.5px solid #fde047;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.75), 0 0 16px rgba(251, 191, 36, 0.8);
+  z-index: 80;
+  pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.16, 0.88, 0.32, 1), opacity 0.28s ease;
+}
+.flying-discard-tile .face {
+  width: 100%; height: 100%; border-radius: 4px; background: #fffef9;
+  display: flex; align-items: center; justify-content: center;
+}
+.flying-discard-tile svg { width: 100%; height: 100%; }
+
+.slam-shockwave {
+  position: absolute;
+  width: 36px; height: 36px;
+  border-radius: 999px;
+  border: 3px solid #fde047;
+  box-shadow: 0 0 14px #fbbf24, inset 0 0 8px #fbbf24;
+  transform: translate(-50%, -50%) scale(0.3);
+  pointer-events: none;
+  z-index: 35;
+  animation: shockwaveExpand 0.52s cubic-bezier(0.16, 0.84, 0.44, 1) forwards;
+}
+@keyframes shockwaveExpand {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.3); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.8); }
+}
+
+.your-turn-toast {
+  position: absolute;
+  left: 50%; bottom: 16%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, rgba(180, 83, 9, 0.92), rgba(245, 158, 11, 0.96), rgba(180, 83, 9, 0.92));
+  color: #0f172a;
+  font-weight: 900; font-size: 13px; letter-spacing: 1px;
+  padding: 3px 16px; border-radius: 999px;
+  border: 1.5px solid #fef08a;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.65);
+  pointer-events: none; z-index: 36;
+  animation: turnToastSlide 1.15s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes turnToastSlide {
+  0% { opacity: 0; transform: translate(-50%, 12px) scale(0.85); }
+  20% { opacity: 1; transform: translate(-50%, 0) scale(1.04); }
+  80% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -8px) scale(0.95); }
+}
+
+.win-confetti {
+  position: absolute;
+  top: -20px;
+  font-size: 18px;
+  pointer-events: none;
+  z-index: 42;
+  animation: confettiFall linear forwards;
+}
+@keyframes confettiFall {
+  0% { transform: translateY(0) rotate(0deg) scale(0.8); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(82dvh) rotate(540deg) scale(1.1); opacity: 0; }
+}
+
+/* ==================== 4. 虛擬人物動畫特效與視訊小框 ==================== */
 .seated-char-wrap {
   position: relative; display: inline-flex; flex-direction: column; align-items: center;
   cursor: pointer; z-index: 8; flex-shrink: 0;
@@ -250,30 +394,30 @@ html, body {
 }
 .win-showcase-tile.winning-tile { border: 2px solid #fde047; box-shadow: 0 0 10px #fbbf24; }
 
-.sticky-hand-dock {
-  background: rgba(5, 32, 26, 0.96);
-  border: 1.5px solid rgba(245, 158, 11, 0.55);
-  border-radius: 12px; padding: 5px 6px; flex-shrink: 0;
-}
-
 .call-banner {
   position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%);
-  font-size: 38px; font-weight: 900; color: #fde047;
-  background: rgba(153, 27, 27, 0.92); border: 3px solid #fbbf24;
-  border-radius: 18px; padding: 4px 20px; z-index: 45; pointer-events: none;
-  animation: bannerPop 0.85s ease-out forwards;
+  font-family: 'BiauKai', 'DFKai-SB', 'KaiTi', 'Noto Serif TC', serif;
+  font-size: 46px; font-weight: 900; color: #fde047;
+  text-shadow: 0 4px 12px rgba(0, 0, 0, 0.85), 0 0 20px rgba(251, 191, 36, 0.9);
+  background: radial-gradient(circle, rgba(185, 28, 28, 0.96) 0%, rgba(127, 29, 29, 0.92) 100%);
+  border: 3.5px solid #fde047;
+  box-shadow: 0 0 0 4px rgba(185, 28, 28, 0.5), 0 14px 30px rgba(0, 0, 0, 0.85);
+  border-radius: 20px; padding: 4px 24px; z-index: 45; pointer-events: none;
+  animation: bannerStampPop 0.92s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
-@keyframes bannerPop {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
-  25% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
-  100% { opacity: 0; transform: translate(-50%, -60%) scale(1); }
+@keyframes bannerStampPop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.4) rotate(-8deg); }
+  22% { opacity: 1; transform: translate(-50%, -50%) scale(0.95) rotate(2deg); }
+  35% { opacity: 1; transform: translate(-50%, -50%) scale(1.04) rotate(0deg); }
+  80% { opacity: 1; transform: translate(-50%, -52%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -64%) scale(0.92); }
 }
 
-/* ==================== 4. 手機直向（Portrait）與橫向（Landscape）比例精準適配 ==================== */
+/* ==================== 5. 手機直向（Portrait）與橫向（Landscape）比例精準適配 ==================== */
 @media (max-width: 760px) and (orientation: portrait) {
   .mahjong-felt {
-    grid-template-columns: 66px 1fr 66px;
-    grid-template-rows: 74px 1fr 44px;
+    grid-template-columns: 68px 1fr 68px;
+    grid-template-rows: 76px 1fr 46px;
     border-width: 4px; border-radius: 14px; padding: 2px;
   }
   .seated-char-body { width: 44px; height: 46px; }
@@ -296,6 +440,7 @@ html, body {
   .stand-back { width: 11px; height: 15px; }
   .side-back { width: 13px; height: 6px; }
   .opp-meld-tile { width: 15px; height: 21px; }
+  .flower-tile { width: 16px; height: 22px; }
   .side-meld-tile { width: 19px; height: 13px; }
   .side-meld-tile.rot-left svg, .side-meld-tile.rot-right svg { width: 11px; height: 16px; }
 
@@ -310,8 +455,8 @@ html, body {
 
 @media (max-height: 520px) and (orientation: landscape) {
   .mahjong-felt {
-    grid-template-columns: 108px 1fr 108px;
-    grid-template-rows: 48px 1fr 30px;
+    grid-template-columns: 112px 1fr 112px;
+    grid-template-rows: 50px 1fr 32px;
     border-width: 3px; border-radius: 12px;
   }
   .seated-char-body { width: 38px; height: 40px; }
@@ -432,7 +577,7 @@ html, body {
         </div>
 
         <div id="selfCornerSeat" class="self-seated-corner"></div>
-        <div id="seatBottomMelds" style="grid-column:1 / 4;grid-row:3;" class="flex flex-wrap items-center justify-center gap-1 pl-16 sm:pl-28"></div>
+        <div id="seatBottomMelds" style="grid-column:1 / 4;grid-row:3;" class="flex flex-wrap items-center justify-center gap-1.5 pl-16 sm:pl-28"></div>
         <div id="fxLayer" class="absolute inset-0 pointer-events-none z-30 overflow-hidden"></div>
       </div>
     </div>
@@ -462,10 +607,11 @@ html, body {
     <!-- 底部手牌操作台 -->
     <div id="playerHandDock" class="sticky-hand-dock">
       <div class="flex justify-between items-center gap-1 mb-1">
-        <div class="flex items-center gap-1.5 min-w-0">
-          <span id="mySeatTitle" class="font-black text-amber-300 text-xs truncate">我的手牌</span>
-          <span id="myScoreBadge" class="text-[11px] px-1.5 rounded bg-white/10 text-emerald-200 font-mono">25,000</span>
-          <div id="myFlowersBadge" class="inline-flex items-center gap-0.5"></div>
+        <div class="flex items-center gap-1.5 min-w-0 overflow-x-auto">
+          <span id="mySeatTitle" class="font-black text-amber-300 text-xs truncate shrink-0">我的手牌</span>
+          <span id="myScoreBadge" class="text-[11px] px-1.5 rounded bg-white/10 text-emerald-200 font-mono shrink-0">25,000</span>
+          <span id="tenpaiStatusChip" class="hidden px-1.5 py-0.2 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[10px] font-black animate-pulse shrink-0">🔥聽牌</span>
+          <div id="myFlowersBadge" class="inline-flex items-center gap-1 shrink-0"></div>
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <button id="btnQuickChat" type="button" class="px-2 py-0.5 rounded bg-white/15 text-amber-200 text-[11px] font-bold">💬</button>
@@ -789,7 +935,6 @@ function drawBambooStick(x, y, w, h, theme) {
 
 function drawPeacockOneSou() {
   return `
-    <!-- 尾羽扇屏 -->
     <path d="M22 92 Q50 56 78 92 L66 118 Q50 108 34 118 Z" fill="#15803d" stroke="#064e3b" stroke-width="1.8"/>
     <circle cx="34" cy="86" r="4.5" fill="#fde047" stroke="#064e3b" stroke-width="1.2"/>
     <circle cx="34" cy="86" r="2" fill="#1d4ed8"/>
@@ -797,18 +942,15 @@ function drawPeacockOneSou() {
     <circle cx="50" cy="80" r="2.2" fill="#b91c1c"/>
     <circle cx="66" cy="86" r="4.5" fill="#fde047" stroke="#064e3b" stroke-width="1.2"/>
     <circle cx="66" cy="86" r="2" fill="#1d4ed8"/>
-    <!-- 身體與雙翼 -->
     <ellipse cx="50" cy="74" rx="16" ry="22" fill="#16a34a" stroke="#064e3b" stroke-width="1.8"/>
     <path d="M35 66 Q50 82 65 66 Q61 90 50 94 Q39 90 35 66 Z" fill="#b91c1c" opacity="0.9"/>
     <path d="M39 71 Q50 81 61 71" fill="none" stroke="#fde047" stroke-width="1.8" stroke-linecap="round"/>
     <path d="M41 78 Q50 87 59 78" fill="none" stroke="#fde047" stroke-width="1.6" stroke-linecap="round"/>
-    <!-- 頭部、紅冠與金喙 -->
     <circle cx="50" cy="43" r="12" fill="#15803d" stroke="#064e3b" stroke-width="1.8"/>
     <path d="M44 32 L46 21 L50 30 L54 20 L56 32 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.2"/>
     <polygon points="39,42 25,46 39,49" fill="#f59e0b" stroke="#92400e" stroke-width="1.2"/>
     <circle cx="47" cy="41" r="3.4" fill="#fffef9"/>
     <circle cx="46.5" cy="41" r="1.8" fill="#111827"/>
-    <!-- 尾翎 -->
     <path d="M42 96 L37 125 L47 115 L50 128 L53 115 L63 125 L58 96 Z" fill="#047857" stroke="#064e3b" stroke-width="1.5"/>
   `;
 }
@@ -817,7 +959,6 @@ function buildTileSVG(id) {
   if (SVG_CACHE[id]) return SVG_CACHE[id];
   let svg = '';
   if (id < 9) {
-    // 萬子：傳統書法筆鋒
     const nums = ['一','二','三','四','五','六','七','八','九'];
     const numY = id === 0 ? 54 : 58;
     const numSize = id === 0 ? 52 : 50;
@@ -828,7 +969,6 @@ function buildTileSVG(id) {
       <text x="50" y="118" text-anchor="middle" font-family="${SERIF_FONT}" font-size="54" font-weight="900" fill="#b91c1c">萬</text>
     </svg>`;
   } else if (id < 18) {
-    // 筒子：傳統古錢花餅紋
     const rank = id - 9;
     const layouts = [
       [[50,70,31,'red']],
@@ -843,7 +983,6 @@ function buildTileSVG(id) {
     ][rank];
     svg = `<svg viewBox="0 0 100 140">${layouts.map(([cx,cy,r,theme]) => drawCoinPin(cx,cy,r,theme)).join('')}</svg>`;
   } else if (id < 27) {
-    // 索子：一索孔雀 + 二至九索竹節
     const rank = id - 18;
     if (rank === 0) {
       svg = `<svg viewBox="0 0 100 140">${drawPeacockOneSou()}</svg>`;
@@ -862,7 +1001,6 @@ function buildTileSVG(id) {
       svg = `<svg viewBox="0 0 100 140">${layouts.map(([x,y,w,h,theme]) => drawBambooStick(x,y,w,h,theme)).join('')}</svg>`;
     }
   } else if (id < 34) {
-    // 字牌：東南西北中發白
     if (id === 33) {
       svg = `<svg viewBox="0 0 100 140">
         <rect x="17" y="17" width="66" height="106" rx="9" fill="none" stroke="#1e3a8a" stroke-width="5.5"/>
@@ -878,7 +1016,6 @@ function buildTileSVG(id) {
       </svg>`;
     }
   } else {
-    // 花牌：春夏秋冬、梅蘭菊竹（左上角標號 + 書法主字）
     const chars = ['春','夏','秋','冬','梅','蘭','菊','竹'];
     const numCorner = ((id - 34) % 4) + 1;
     const isSeason = id <= 37;
@@ -893,6 +1030,93 @@ function buildTileSVG(id) {
   }
   SVG_CACHE[id] = `<div class="face">${svg}</div>`;
   return SVG_CACHE[id];
+}
+
+function renderFlowersStrip(flowersArr, seatWindIdx) {
+  if (!flowersArr || flowersArr.length === 0) return '';
+  return `<div class="inline-flex flex-wrap items-center gap-0.5 bg-amber-950/75 border border-amber-400/50 px-1 py-0.5 rounded">
+    <span class="text-[9px] font-black text-amber-300 leading-none">🌸</span>
+    ${flowersArr.map(f => {
+      const isSeatFlower = ((f - 34) % 4) === seatWindIdx;
+      return `<span class="flower-tile ${isSeatFlower ? 'seat-flower' : ''}" title="${TILE_NAMES[f] || ''}">${buildTileSVG(f)}</span>`;
+    }).join('')}
+  </div>`;
+}
+
+/* ==================== 玩家視角趣味特效引擎 ==================== */
+function triggerTableShake() {
+  const felt = $('mahjongFelt');
+  if (!felt) return;
+  felt.classList.remove('table-shake');
+  void felt.offsetWidth;
+  felt.classList.add('table-shake');
+}
+
+function triggerRiverShockwave(riverElId) {
+  const riverEl = $(riverElId);
+  const fxLayer = $('fxLayer');
+  const felt = $('mahjongFelt');
+  if (!riverEl || !fxLayer || !felt) return;
+
+  const targetTile = riverEl.lastElementChild || riverEl;
+  const tRect = targetTile.getBoundingClientRect();
+  const fRect = felt.getBoundingClientRect();
+
+  const wave = document.createElement('div');
+  wave.className = 'slam-shockwave';
+  wave.style.left = `${tRect.left - fRect.left + tRect.width / 2}px`;
+  wave.style.top = `${tRect.top - fRect.top + tRect.height / 2}px`;
+  fxLayer.appendChild(wave);
+  setTimeout(() => wave.remove(), 550);
+}
+
+function launchFlyingDiscardFX(tileId, fromRect) {
+  const riverEl = $('riverBottom');
+  if (!riverEl || !fromRect) return;
+  const rRect = riverEl.getBoundingClientRect();
+
+  const flyer = document.createElement('div');
+  flyer.className = 'flying-discard-tile';
+  flyer.innerHTML = buildTileSVG(tileId);
+  flyer.style.left = `${fromRect.left}px`;
+  flyer.style.top = `${fromRect.top}px`;
+  document.body.appendChild(flyer);
+
+  const destX = (rRect.left + rRect.width / 2) - (fromRect.left + fromRect.width / 2);
+  const destY = (rRect.top + rRect.height / 2) - (fromRect.top + fromRect.height / 2);
+
+  requestAnimationFrame(() => {
+    flyer.style.transform = `translate(${destX}px, ${destY}px) scale(0.58) rotate(${(Math.random() - 0.5) * 18}deg)`;
+    flyer.style.opacity = '0.2';
+  });
+  setTimeout(() => flyer.remove(), 300);
+}
+
+function showYourTurnToast() {
+  const fxLayer = $('fxLayer');
+  if (!fxLayer) return;
+  fxLayer.querySelectorAll('.your-turn-toast').forEach(el => el.remove());
+  const toast = document.createElement('div');
+  toast.className = 'your-turn-toast';
+  toast.textContent = '✨ 輪到你出牌';
+  fxLayer.appendChild(toast);
+  setTimeout(() => toast.remove(), 1200);
+}
+
+function launchWinCelebration() {
+  const fxLayer = $('fxLayer');
+  if (!fxLayer) return;
+  const icons = ['🀄', '💰', '✨', '🎊', '🪙', '🧧'];
+  for (let i = 0; i < 26; i++) {
+    const p = document.createElement('div');
+    p.className = 'win-confetti';
+    p.textContent = icons[i % icons.length];
+    p.style.left = `${4 + Math.random() * 92}%`;
+    p.style.animationDuration = `${1.4 + Math.random() * 1.4}s`;
+    p.style.animationDelay = `${Math.random() * 0.45}s`;
+    fxLayer.appendChild(p);
+    setTimeout(() => p.remove(), 3200);
+  }
 }
 
 function getCounts(arr) { const c = Array(34).fill(0); arr.forEach(t => { if (t < 34) c[t]++; }); return c; }
@@ -935,7 +1159,7 @@ function computeWaitsMap(state) {
 
 const socket = io();
 let gameState = null, selectedIdx = -1, highlightTileId = -1, revealOpen = false;
-let lastSelectTime = 0;
+let lastSelectTime = 0, wasMyTurn = false, lastCelebratedRoundKey = '';
 let prevRiverLens = [0, 0, 0, 0], prevMeldLens = [0, 0, 0, 0], seenBubbleIds = [0, 0, 0, 0];
 let activeBubbles = [null, null, null, null], activeBubbleTimers = [null, null, null, null];
 
@@ -1277,7 +1501,7 @@ function submitJoin(asSpectator = false, requestWait = false) {
   const sessionPayload = { roomId, password, isPrivate, playerName: name, avatarId: selectedAvatarId, asSpectator, requestWait };
   saveActiveSession(sessionPayload);
 
-  prevRiverLens = [0, 0, 0, 0]; prevMeldLens = [0, 0, 0, 0];
+  prevRiverLens = [0, 0, 0, 0]; prevMeldLens = [0, 0, 0, 0]; wasMyTurn = false;
   socket.emit('join_room', { ...sessionPayload, playerId, isReconnect: false });
   setTimeout(() => socket.emit('rtc_request_peers'), 350);
 }
@@ -1299,6 +1523,7 @@ $('btnLeave').onclick = () => {
 const emitStart = () => {
   revealOpen = false;
   selectedIdx = -1;
+  wasMyTurn = false;
   socket.emit('fill_ai_and_start', {
     minFan: Number($('selectMinFan').value), maxFan: Number($('selectMaxFan').value), scoringMode: $('selectScoringMode').value
   });
@@ -1315,6 +1540,8 @@ $('selectScoringMode').onchange = syncRules;
 $('btnToggleReveal').onclick = () => { revealOpen = !revealOpen; if (gameState) renderState(gameState); };
 $('btnDiscard').onclick = () => {
   if (selectedIdx >= 0 && !gameState?.myIsAuto) {
+    const btn = document.querySelector(`#myHandArea .tile[data-idx="${selectedIdx}"]`);
+    if (btn) launchFlyingDiscardFX(gameState.myHand[selectedIdx], btn.getBoundingClientRect());
     socket.emit('discard_tile', { index: selectedIdx });
     selectedIdx = -1; highlightTileId = -1;
   }
@@ -1392,6 +1619,7 @@ function attachVideoPipIfActive(slotEl, seatInfo) {
 
 function renderState(state) {
   const me = state.mySeat, rightSeat = (me + 1) % 4, topSeat = (me + 2) % 4, leftSeat = (me + 3) % 4;
+  const seatToRiverId = { [me]: 'riverBottom', [rightSeat]: 'riverRight', [topSeat]: 'riverTop', [leftSeat]: 'riverLeft' };
 
   try {
     const savedRaw = localStorage.getItem('mj_active_session');
@@ -1406,21 +1634,26 @@ function renderState(state) {
   } catch (e) {}
 
   let actionSeats = [];
+  let newDiscardRivers = [];
+  let hasNewCallMeld = false;
+
   for (let s = 0; s < 4; s++) {
     if (state.rivers[s].length > prevRiverLens[s]) {
       playClickSound();
       actionSeats.push(s);
+      if (seatToRiverId[s]) newDiscardRivers.push(seatToRiverId[s]);
     }
     prevRiverLens[s] = state.rivers[s].length;
 
     if (state.melds[s].length > prevMeldLens[s]) {
       actionSeats.push(s);
+      hasNewCallMeld = true;
       const m = state.melds[s][state.melds[s].length - 1];
       const banner = document.createElement('div');
       banner.className = 'call-banner';
       banner.textContent = m.type === 'pon' ? '碰！' : m.type === 'chi' ? '吃！' : '槓！';
       $('fxLayer').appendChild(banner);
-      setTimeout(() => banner.remove(), 850);
+      setTimeout(() => banner.remove(), 920);
     }
     prevMeldLens[s] = state.melds[s].length;
 
@@ -1432,6 +1665,8 @@ function renderState(state) {
       activeBubbleTimers[s] = setTimeout(() => { activeBubbles[s] = null; document.getElementById(`bubble_${s}`)?.remove(); }, 3000);
     }
   }
+
+  if (hasNewCallMeld) triggerTableShake();
 
   document.querySelectorAll('.mahjong-felt video').forEach(v => {
     if (v.id !== `rtc_vid_${zoomedVideoPlayerId}`) $('rtcMediaPool').appendChild(v);
@@ -1502,9 +1737,11 @@ function renderState(state) {
     el.classList.toggle('active', state.turn === sIdx && state.phase === 'discard');
   });
 
+  // 渲染三家手牌、副露與花牌
   const renderOpp = (s, sideDir) => {
     const info = state.seats[s];
     const isTurn = state.phase === 'discard' && state.turn === s;
+    const seatWindIdx = (s - state.dealer + 4) % 4;
     const showOpen = (state.isSpectator || state.phase === 'over') && state.allHandsRevealed?.[s];
     const backs = showOpen
       ? `<div class="flex flex-wrap justify-center gap-0.5">${state.allHandsRevealed[s].map(t => `<span class="opp-meld-tile">${buildTileSVG(t)}</span>`).join('')}</div>`
@@ -1517,10 +1754,15 @@ function renderState(state) {
         : sideDir ? `<span class="side-meld-tile rot-${sideDir}">${buildTileSVG(t)}</span>` : `<span class="opp-meld-tile">${buildTileSVG(t)}</span>`
     ).join('')}</div>`).join('');
 
+    const flowersHtml = renderFlowersStrip(state.flowers?.[s], seatWindIdx);
+    const subRow = (meldsHtml || flowersHtml)
+      ? `<div class="flex flex-wrap items-center justify-center gap-1">${meldsHtml}${flowersHtml}</div>`
+      : '';
+
     const b = activeBubbles[s];
     const bubbleHtml = b ? `<div id="bubble_${s}" class="speech-bubble" style="top:-18px;">${b.text}</div>` : '';
 
-    return `${buildSeatedCharacterHTML(s, info, isTurn, bubbleHtml)}<div class="flex flex-col items-center gap-0.5">${backs}${meldsHtml ? `<div class="flex flex-wrap justify-center gap-0.5">${meldsHtml}</div>` : ''}</div>`;
+    return `${buildSeatedCharacterHTML(s, info, isTurn, bubbleHtml)}<div class="flex flex-col items-center gap-0.5">${backs}${subRow}</div>`;
   };
 
   $('seatTop').innerHTML = renderOpp(topSeat, null);
@@ -1529,6 +1771,7 @@ function renderState(state) {
 
   const myInfo = state.seats[me];
   const myBubble = activeBubbles[me];
+  const mySeatWindIdx = (me - state.dealer + 4) % 4;
   $('selfCornerSeat').innerHTML = buildSeatedCharacterHTML(
     me, myInfo || { playerId, name: '我', avatarId: selectedAvatarId, camOn: camEnabled },
     state.phase === 'discard' && state.turn === me,
@@ -1538,10 +1781,14 @@ function renderState(state) {
   actionSeats.forEach(s => triggerCharActionBounce(s));
   [me, rightSeat, topSeat, leftSeat].forEach(s => attachVideoPipIfActive($(`charVideoSlot_${s}`), state.seats[s]));
 
-  $('myFlowersBadge').innerHTML = (state.flowers?.[me] || []).map(f => `<span class="opp-meld-tile">${buildTileSVG(f)}</span>`).join('');
-  $('seatBottomMelds').innerHTML = state.melds[me].map(m => `<div class="inline-flex gap-0.5 bg-black/35 p-0.5 rounded">${m.tiles.map(t =>
+  // 自己嘅花牌同時顯示喺手牌狀態欄同牌桌下方副露區
+  const myFlowersHtml = renderFlowersStrip(state.flowers?.[me], mySeatWindIdx);
+  $('myFlowersBadge').innerHTML = myFlowersHtml;
+
+  const myMeldsHtml = state.melds[me].map(m => `<div class="inline-flex gap-0.5 bg-black/35 p-0.5 rounded">${m.tiles.map(t =>
     t < 0 ? `<span class="opp-meld-tile ankan-back"></span>` : `<span class="opp-meld-tile">${buildTileSVG(t)}</span>`
   ).join('')}</div>`).join('');
+  $('seatBottomMelds').innerHTML = `${myMeldsHtml}${myFlowersHtml}`;
 
   const renderRiver = (elId, s) => {
     $(elId).innerHTML = state.rivers[s].map((t, idx) => {
@@ -1553,18 +1800,31 @@ function renderState(state) {
   };
   renderRiver('riverBottom', me); renderRiver('riverRight', rightSeat); renderRiver('riverTop', topSeat); renderRiver('riverLeft', leftSeat);
 
-  // ==================== 防誤觸手牌互動 ====================
+  newDiscardRivers.forEach(rId => triggerRiverShockwave(rId));
+
+  // ==================== 玩家視角光效與防誤觸手牌互動 ====================
   const isMyDiscard = !state.isSpectator && state.phase === 'discard' && state.turn === me && !state.myIsAuto;
+  const justBecameMyTurn = isMyDiscard && !wasMyTurn;
+  wasMyTurn = isMyDiscard;
+
+  if (justBecameMyTurn) showYourTurnToast();
+
   if (!isMyDiscard || selectedIdx >= state.myHand.length) selectedIdx = -1;
   highlightTileId = (selectedIdx >= 0 && selectedIdx < state.myHand.length) ? state.myHand[selectedIdx] : -1;
   const waitsMap = computeWaitsMap(state);
+  const isTenpai = waitsMap.size > 0;
 
-  $('mySeatTitle').textContent = `${myInfo ? myInfo.name : '我'}（${WINDS[(me - state.dealer + 4) % 4]}）`;
+  $('playerHandDock').classList.toggle('my-turn-glow', isMyDiscard);
+  $('playerHandDock').classList.toggle('tenpai-aura', isTenpai);
+  $('tenpaiStatusChip').classList.toggle('hidden', !isTenpai);
+
+  $('mySeatTitle').textContent = `${myInfo ? myInfo.name : '我'}（${WINDS[mySeatWindIdx]}）`;
   $('myScoreBadge').textContent = state.scores[me].toLocaleString();
 
   $('myHandArea').innerHTML = state.myHand.map((t, idx) => {
     const isDrawn = state.phase === 'discard' && state.turn === me && idx === state.myHand.length - 1 && state.myHand.length % 3 === 2;
-    return `<button type="button" class="tile ${isMyDiscard && selectedIdx === idx ? 'selected' : ''} ${isDrawn ? 'drawn-gap' : ''} ${isMyDiscard && waitsMap.has(t) ? 'tenpai-hint' : ''}" data-idx="${idx}" ${isMyDiscard ? '' : 'disabled'}>${buildTileSVG(t)}</button>`;
+    const enterClass = (isDrawn && justBecameMyTurn) ? 'drawn-enter' : '';
+    return `<button type="button" class="tile ${isMyDiscard && selectedIdx === idx ? 'selected' : ''} ${isDrawn ? 'drawn-gap' : ''} ${enterClass} ${isMyDiscard && waitsMap.has(t) ? 'tenpai-hint' : ''}" data-idx="${idx}" ${isMyDiscard ? '' : 'disabled'}>${buildTileSVG(t)}</button>`;
   }).join('');
 
   const updateWaitBar = () => {
@@ -1586,7 +1846,8 @@ function renderState(state) {
     $('btnDiscard').disabled = false;
   };
 
-  const confirmDiscardIdx = (idx) => {
+  const confirmDiscardIdx = (idx, btnEl) => {
+    if (btnEl) launchFlyingDiscardFX(state.myHand[idx], btnEl.getBoundingClientRect());
     socket.emit('discard_tile', { index: idx });
     selectedIdx = -1;
     highlightTileId = -1;
@@ -1607,7 +1868,7 @@ function renderState(state) {
       const dy = touchStartY - e.clientY;
       if (dy > 32) {
         e.preventDefault();
-        confirmDiscardIdx(idx);
+        confirmDiscardIdx(idx, btn);
       }
     });
 
@@ -1615,7 +1876,7 @@ function renderState(state) {
       if (!isMyDiscard) return;
       const now = Date.now();
       if (selectedIdx === idx && (now - lastSelectTime) > 220) {
-        confirmDiscardIdx(idx);
+        confirmDiscardIdx(idx, btn);
       } else {
         selectTileOnly(idx);
       }
@@ -1658,6 +1919,13 @@ function renderState(state) {
     $('resultBox').classList.remove('hidden');
     $('resHeadline').textContent = state.result.headline;
     $('resSub').textContent = state.result.sub;
+
+    const roundKey = `${state.roundWind}_${state.dealer}_${state.honba}_${state.result.headline}`;
+    if (typeof state.result.winnerSeat === 'number' && lastCelebratedRoundKey !== roundKey) {
+      lastCelebratedRoundKey = roundKey;
+      triggerTableShake();
+      launchWinCelebration();
+    }
 
     if (typeof state.result.winnerSeat === 'number') {
       triggerCharActionBounce(state.result.winnerSeat);
